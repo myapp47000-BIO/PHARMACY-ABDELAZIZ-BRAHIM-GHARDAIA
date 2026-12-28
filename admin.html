@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0F766E">
+  <meta name="robots" content="noindex, nofollow">
+  <title>لوحة تحكم الصيدلي | صيدلية عبد العزيز إبراهيم – بني يزقن، بنورة، غرداية</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="إدارة صيدلية عبد العزيز">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="preload" href="assets/fonts/ibm-plex-arabic-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/readex-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/admin.css">
+  <script src="config.js"></script>
+  <script type="module" src="js/admin.js"></script>
+</head>
+<body class="admin-body">
+
+  <!-- ===================== Login ===================== -->
+  <section class="login-view" id="loginView" hidden aria-labelledby="loginTitle">
+    <div class="login-bg" aria-hidden="true"></div>
+    <div class="login-card">
+      <aside class="login-brand">
+        <div class="login-pattern" aria-hidden="true"></div>
+        <div class="login-brand-top">
+          <img src="assets/logo.svg" width="58" height="58" alt="" class="login-logo">
+          <div>
+            <strong>صيدلية عبد العزيز إبراهيم</strong>
+            <small>حي إيدر، بني يزقن، بنورة، غرداية</small>
+            <small class="login-brand-extra">متعاقدة مع CNAS و CASNOS · الهاتف الثابت: <a href="tel:+21329587228" dir="ltr">029587228</a></small>
+          </div>
+        </div>
+        <div class="login-brand-copy">
+          <span class="login-eyebrow">لوحة تحكم الصيدلي</span>
+          <h2>إدارة متجركم الصيدلي<br>من مكان واحد.</h2>
+          <p>تابعوا الطلبات والاستفسارات في الوقت الفعلي، وحدّثوا المنتجات والأسعار والمخزون وإعدادات التوصيل والدفع.</p>
+        </div>
+        <ul class="login-features">
+          <li>
+            <span class="login-feature-ic"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v11H3z"/><path d="M14 9h4l3 3v5h-7z"/><circle cx="7" cy="18.5" r="1.8"/><circle cx="17" cy="18.5" r="1.8"/></svg></span>
+            <span><strong>الطلبات</strong><small>متابعة مباشرة، تغيير الحالة، واتصال وواتساب وطباعة الوصل.</small></span>
+          </li>
+          <li>
+            <span class="login-feature-ic"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+            <span><strong>الاستفسارات الطبية</strong><small>مراجعة الوصفات المرفقة والرد السريع عبر واتساب.</small></span>
+          </li>
+          <li>
+            <span class="login-feature-ic"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/></svg></span>
+            <span><strong>المنتجات والمخزون</strong><small>إضافة وتعديل وإخفاء المنتجات مع تحديث فوري للمتجر.</small></span>
+          </li>
+        </ul>
+        <div class="login-brand-foot">
+          <a href="index.html" class="login-store-link">
+            <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>
+            <span>العودة إلى واجهة المتجر</span>
+          </a>
+          <span class="login-brand-phones">
+            <a class="login-brand-phone" href="tel:+21329587228" dir="ltr">029587228</a>
+            <span class="login-brand-phone-sep" aria-hidden="true">·</span>
+            <a class="login-brand-phone" href="tel:+213559784153" dir="ltr">0559784153</a>
+          </span>
+        </div>
+      </aside>
+
+      <div class="login-panel">
+        <div class="login-panel-inner">
+          <span class="login-lock"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+          <h1 id="loginTitle">دخول المشرف المعتمد</h1>
+          <p class="login-sub">أدخل بريد المشرف ورقم هاتفه وكلمة المرور للوصول إلى لوحة التحكم. هذه المساحة مخصصة للمشرف المعتمد فقط.</p>
+
+          <div class="demo-notice" id="demoNotice" hidden>
+            <div class="demo-notice-head">
+              <span class="demo-badge">الوضع التجريبي</span>
+              <span>لم يتم ربط Supabase بعد؛ البيانات محفوظة محليًا في هذا المتصفح.</span>
+            </div>
+            <div class="demo-creds" dir="ltr">
+              <code>myapp47000@gmail.com</code>
+              <span>/</span>
+              <code>0549659691</code>
+              <span>/</span>
+              <code>Admin@2026</code>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm btn-block" id="fillDemoBtn">ملء بيانات الدخول التجريبية</button>
+          </div>
+
+          <div class="notice notice-red setup-notice" id="setupNotice" hidden>
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.2v.1"/></svg>
+            <span id="setupNoticeText"></span>
+          </div>
+
+          <form id="loginForm" class="login-form" novalidate>
+            <div class="field">
+              <label for="loginEmail">البريد الإلكتروني</label>
+              <div class="input-icon">
+                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+                <input id="loginEmail" name="email" type="email" class="input" dir="ltr" autocomplete="username" inputmode="email" placeholder="myapp47000@gmail.com" value="myapp47000@gmail.com" maxlength="120" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="loginPhone">رقم هاتف المشرف</label>
+              <div class="input-icon">
+                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
+                <input id="loginPhone" name="phone" type="tel" class="input" dir="ltr" autocomplete="tel" inputmode="tel" placeholder="0549659691" value="0549659691" maxlength="20" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="loginPassword">كلمة المرور</label>
+              <div class="input-icon has-btn">
+                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                <input id="loginPassword" name="password" type="password" class="input" dir="ltr" autocomplete="current-password" placeholder="••••••••" maxlength="120" required>
+                <button type="button" class="input-icon-btn" id="togglePassword" aria-label="إظهار كلمة المرور" title="إظهار / إخفاء كلمة المرور" aria-pressed="false">
+                  <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <p class="field-error login-error" id="loginError" role="alert"></p>
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="loginSubmit">
+              <span class="btn-label">دخول مباشر</span>
+              <span class="spinner" hidden aria-hidden="true"></span>
+            </button>
+          </form>
+
+          <p class="login-security">
+            <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>الجلسة محمية، والصلاحيات محددة من طرف قاعدة البيانات — لا تُخزَّن كلمات المرور في المتصفح.</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Admin app ===================== -->
+  <div class="admin-app" id="adminApp" hidden>
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <aside class="admin-sidebar" id="adminSidebar" aria-label="القائمة الرئيسية">
+      <div class="sidebar-brand">
+        <img src="assets/logo.svg" width="44" height="44" alt="" class="sidebar-logo">
+        <div class="sidebar-brand-text">
+          <strong>صيدلية عبد العزيز إبراهيم</strong>
+          <small>لوحة تحكم الصيدلي · بني يزقن، بنورة</small>
+        </div>
+        <button type="button" class="icon-btn sidebar-close" id="sidebarClose" aria-label="إغلاق القائمة">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-status" id="sidebarStatus" data-state="open">
+        <span class="sidebar-status-dot" aria-hidden="true"></span>
+        <span class="sidebar-status-copy">
+          <strong id="sidebarStatusLabel">مفتوح الآن</strong>
+          <small id="sidebarStatusSub">المتجر يستقبل الطلبات</small>
+        </span>
+        <button type="button" class="sidebar-status-edit" id="sidebarStatusEdit" aria-label="تعديل حالة المتجر" title="تعديل حالة المتجر">
+          <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="أقسام لوحة التحكم">
+        <span class="sidebar-nav-title">إدارة الصيدلية</span>
+        <button type="button" class="nav-item is-active" data-view="overview">
+          <svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span>نظرة عامة</span>
+        </button>
+        <button type="button" class="nav-item" data-view="orders">
+          <svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>
+          <span>الطلبات</span>
+          <span class="nav-badge" id="navOrdersBadge" hidden>0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="products">
+          <svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/><path d="m8 5.3 8 4.5"/></svg>
+          <span>المنتجات</span>
+        </button>
+        <button type="button" class="nav-item" data-view="inquiries">
+          <svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5Z"/></svg>
+          <span>الاستفسارات</span>
+          <span class="nav-badge is-amber" id="navInquiriesBadge" hidden>0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="settings">
+          <svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+          <span>الإعدادات</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="sidebar-user">
+          <span class="sidebar-avatar" id="sidebarAvatar">ص</span>
+          <span class="sidebar-user-copy">
+            <strong id="sidebarUserName">الصيدلي</strong>
+            <small id="sidebarUserEmail" dir="ltr">—</small>
+          </span>
+        </div>
+        <a href="index.html" target="_blank" rel="noopener" class="sidebar-link">
+          <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v10h16V10"/><path d="M3 10 5 4h14l2 6"/><path d="M9 20v-5h6v5"/></svg>
+          <span>عرض المتجر</span>
+          <svg class="icon sidebar-link-ext" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>
+        </a>
+        <button type="button" class="sidebar-link is-danger" id="logoutBtn">
+          <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+          <span>تسجيل الخروج</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <button type="button" class="icon-btn topbar-menu" id="menuBtn" aria-label="فتح القائمة">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        </button>
+        <div class="topbar-title">
+          <h1 id="pageTitle">نظرة عامة</h1>
+          <p id="pageSubtitle">ملخص نشاط الصيدلية</p>
+        </div>
+        <div class="topbar-actions">
+          <span class="mode-badge" id="modeBadge" title="وضع تشغيل البيانات">تجريبي</span>
+          <span class="live-indicator" id="liveIndicator" title="التحديثات الفورية"><i aria-hidden="true"></i><span>مباشر</span></span>
+          <button type="button" class="icon-btn" id="refreshBtn" aria-label="تحديث البيانات" title="تحديث البيانات">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.9 4L21 15"/><path d="M21 20v-5h-5"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="admin-content" id="adminContent">
+        <!-- ===== Overview ===== -->
+        <section class="admin-view" data-view="overview" id="view-overview">
+          <div id="overviewRoot"></div>
+        </section>
+
+        <!-- ===== Orders ===== -->
+        <section class="admin-view" data-view="orders" id="view-orders" hidden>
+          <div class="view-head">
+            <div>
+              <h2>إدارة الطلبات</h2>
+              <p>تابع الطلبات الواردة، غيّر حالتها، وتواصل مع الزبون عبر الهاتف أو واتساب أو اطبع وصل الاستلام.</p>
+            </div>
+          </div>
+          <div class="toolbar">
+            <div class="filter-pills" id="orderFilters" role="tablist" aria-label="تصفية الطلبات حسب الحالة"></div>
+            <div class="search-box">
+              <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="orderSearch" type="search" autocomplete="off" placeholder="ابحث برقم الطلب، الاسم أو الهاتف..." aria-label="البحث في الطلبات">
+              <button type="button" class="search-clear" id="orderSearchClear" aria-label="مسح البحث" hidden>
+                <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="panel table-panel">
+            <div class="table-wrap">
+              <table class="data-table orders-table">
+                <thead>
+                  <tr>
+                    <th>الطلب</th>
+                    <th>الزبون</th>
+                    <th>التوصيل</th>
+                    <th>الدفع</th>
+                    <th>المجموع</th>
+                    <th>الحالة</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody id="ordersBody"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="ordersEmpty" hidden></div>
+          </div>
+        </section>
+
+        <!-- ===== Products ===== -->
+        <section class="admin-view" data-view="products" id="view-products" hidden>
+          <div class="view-head">
+            <div>
+              <h2>المنتجات والمخزون</h2>
+              <p>أضف المنتجات أو عدّلها أو أخفِها عن المتجر. التغييرات تظهر للزبائن مباشرة. اقتصر على المنتجات غير الخاضعة للوصفة الطبية.</p>
+            </div>
+            <div class="view-head-actions">
+              <button type="button" class="btn btn-primary" id="addProductBtn">
+                <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <span>إضافة منتج</span>
+              </button>
+            </div>
+          </div>
+          <div class="toolbar">
+            <div class="filter-pills" id="productFilters" role="tablist" aria-label="تصفية المنتجات"></div>
+            <div class="toolbar-right">
+              <select id="productCatFilter" class="select select-sm product-cat-select" aria-label="تصفية حسب الفئة">
+                <option value="all">كل الفئات</option>
+              </select>
+              <div class="search-box">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input id="productSearch" type="search" autocomplete="off" placeholder="ابحث بالاسم، الماركة أو الرمز..." aria-label="البحث في المنتجات">
+                <button type="button" class="search-clear" id="productSearchClear" aria-label="مسح البحث" hidden>
+                  <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="panel table-panel">
+            <div class="table-wrap">
+              <table class="data-table products-table">
+                <thead>
+                  <tr>
+                    <th>المنتج</th>
+                    <th>الفئة</th>
+                    <th>السعر</th>
+                    <th>المخزون</th>
+                    <th>ظاهر في المتجر</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody id="productsBody"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="productsEmpty" hidden></div>
+          </div>
+        </section>
+
+        <!-- ===== Inquiries ===== -->
+        <section class="admin-view" data-view="inquiries" id="view-inquiries" hidden>
+          <div class="view-head">
+            <div>
+              <h2>الاستفسارات الطبية</h2>
+              <p>استفسارات الزبائن حول توفر الأدوية أو الوصفات الطبية أو الاستشارات. راجع المرفقات وحدّث الحالة وأرسل ردًا سريعًا عبر واتساب.</p>
+            </div>
+          </div>
+          <div class="toolbar">
+            <div class="filter-pills" id="inquiryFilters" role="tablist" aria-label="تصفية الاستفسارات حسب الحالة"></div>
+            <div class="search-box">
+              <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="inquirySearch" type="search" autocomplete="off" placeholder="ابحث بالاسم، الهاتف، الدواء أو الرقم..." aria-label="البحث في الاستفسارات">
+              <button type="button" class="search-clear" id="inquirySearchClear" aria-label="مسح البحث" hidden>
+                <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="inquiry-grid" id="inquiryList"></div>
+          <div class="panel empty-state" id="inquiriesEmpty" hidden></div>
+        </section>
+
+        <!-- ===== Settings ===== -->
+        <section class="admin-view" data-view="settings" id="view-settings" hidden>
+          <div id="settingsRoot"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="adminModalRoot"></div>
+  <div class="toast-root" id="toastRoot" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

@@ -1,0 +1,96 @@
+{
+  "id": "./",
+  "name": "صيدلية عبد العزيز إبراهيم – حي إيدر، بني يزقن، بنورة، غرداية",
+  "short_name": "صيدلية عبد العزيز",
+  "description": "الواجهة الرقمية لصيدلية عبد العزيز إبراهيم بحي إيدر، بني يزقن، بنورة، غرداية، المتعاقدة مع صندوق الضمان الاجتماعي CNAS و CASNOS (الهاتف الثابت 029587228): منتجات صحية وتجميلية ومكملات ومستلزمات طبية للبيع الحر، مع التحقق من توفر الأدوية عبر الصيدلي وتوصيل إلى 58 ولاية.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "theme_color": "#0F766E",
+  "background_color": "#F8FAFC",
+  "categories": ["shopping", "health", "medical"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "تسوّق المنتجات",
+      "short_name": "المنتجات",
+      "description": "تصفح المنتجات الصحية والتجميلية والمكملات والمستلزمات الطبية",
+      "url": "./index.html#catalog",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "تحقق من توفر دواء",
+      "short_name": "تحقق من التوفر",
+      "description": "أرسل استفسارك أو صورة وصفتك الطبية إلى الصيدلي",
+      "url": "./index.html#verify",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "التوصيل والدفع",
+      "short_name": "التوصيل",
+      "description": "رسوم التوصيل إلى 58 ولاية وطرق الدفع المتاحة",
+      "url": "./index.html#delivery",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "assets/screenshots/home-wide.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "الواجهة الرئيسية للمتجر — عرض الحاسوب"
+    },
+    {
+      "src": "assets/screenshots/home-narrow.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "الواجهة الرئيسية للمتجر — الهاتف"
+    },
+    {
+      "src": "assets/screenshots/verify-wide.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "قسم التحقق من توفر الدواء والتواصل مع الصيدلي"
+    },
+    {
+      "src": "assets/screenshots/catalog-narrow.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "كتالوج المنتجات على الهاتف"
+    }
+  ]
+}
