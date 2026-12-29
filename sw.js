@@ -5,7 +5,7 @@
  *  - Cross-origin requests (Supabase, WhatsApp, phone links…): never intercepted.
  * Bump CACHE_VERSION whenever precached files change so clients pick up the new shell.
  */
-const CACHE_VERSION = 'v1.6.5';
+const CACHE_VERSION = 'v1.6.6';
 const CACHE_PREFIX = 'pharm-abdelaziz-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 

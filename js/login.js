@@ -1,8 +1,10 @@
 // Unified sign-in:
 //  - Regular visitors: email + phone → direct entry to the store (no password).
-//  - Approved admin (exact email + phone from config.js): password step via Supabase Auth,
-//    then dashboard. Dashboard data stays protected server-side by Supabase Auth + RLS.
-//  - Forgot password (admin password step only, Supabase mode): sends a Supabase recovery
+//  - Approved admin (exact email + phone from config.js): either a 6-digit code emailed to
+//    the admin (passwordless, Supabase signInWithOtp + verifyOtp) or the admin password via
+//    Supabase Auth, then dashboard. Dashboard data stays protected server-side by Supabase
+//    Auth + admins table + RLS. Email + phone alone never grant dashboard access.
+//  - Forgot password (admin password section only, Supabase mode): sends a Supabase recovery
 //    email; its link returns to login.html where the admin sets a new password.
 import { initBackend, backend, isSupabaseConfigured } from './backend.js';
 import { initPWA } from './pwa.js';
@@ -17,11 +19,21 @@ const $ = (id) => document.getElementById(id);
 const BASE_TITLE = 'تسجيل الدخول';
 const BASE_SUB = 'أدخلوا بريدكم الإلكتروني ورقم هاتفكم للدخول مباشرةً إلى التطبيق دون كلمة مرور.';
 const ADMIN_TITLE = 'دخول المشرف المعتمد';
-const ADMIN_SUB = 'أدخلوا كلمة مرور المشرف لإظهار لوحة التحكم والصلاحيات.';
+const ADMIN_SUB = 'أدخلوا رمز التحقق المُرسل إلى بريد المشرف أو كلمة المرور لإظهار لوحة التحكم والصلاحيات.';
 const RESET_TITLE = 'إعادة تعيين كلمة المرور';
 const RESET_SUB = 'أدخلوا كلمة المرور الجديدة لحساب المشرف المعتمد ثم احفظوها.';
 const MIN_PASSWORD_LENGTH = 8;
 const FORGOT_LABEL = 'نسيت كلمة المرور؟ إرسال رابط إعادة التعيين';
+const OTP_LENGTH = 6;
+const OTP_SEND_LABEL = 'إرسال رمز التحقق إلى بريدي';
+const OTP_VERIFY_LABEL = 'تأكيد الرمز والدخول';
+const OTP_RESEND_LABEL = 'إعادة إرسال الرمز';
+const OTP_HINT_IDLE = 'أرسلوا رمزًا مكوّنًا من 6 أرقام إلى بريد المشرف، ثم أدخلوه هنا للدخول دون كلمة مرور.';
+const OTP_HINT_CODE = 'أدخلوا رمز التحقق المكوّن من 6 أرقام المُرسل إلى بريد المشرف.';
+const ADMIN_FIELD_IDS = [
+  'loginPassword', 'togglePassword', 'forgotPasswordBtn', 'adminSubmit', 'adminBack',
+  'emailOtpCode', 'sendEmailCodeBtn', 'verifyEmailCodeBtn', 'resendEmailCodeBtn',
+];
 
 let busy = false;
 let pendingAdmin = null;
@@ -96,12 +108,32 @@ function setBtnLoading(btn, loading, busyText, idleText) {
   if (ic) ic.hidden = loading;
 }
 
+// Enables/disables every control inside the admin step (email-code + password sections).
+function disableAdminFields(disabled, keep = []) {
+  for (const id of ADMIN_FIELD_IDS) {
+    if (keep.includes(id)) continue;
+    const el = $(id);
+    if (el) el.disabled = disabled;
+  }
+}
+
 function setBusy(scope, value) {
   busy = Boolean(value);
   if (scope === 'forgot') {
     setBtnLoading($('forgotPasswordBtn'), busy, 'جارٍ إرسال رابط إعادة التعيين…', FORGOT_LABEL);
-    if ($('adminSubmit')) $('adminSubmit').disabled = busy;
-    if ($('adminBack')) $('adminBack').disabled = busy;
+    disableAdminFields(busy, ['forgotPasswordBtn']);
+    return;
+  }
+  if (scope === 'otp-send') {
+    const resending = !$('resendEmailCodeBtn')?.hidden;
+    const btn = resending ? $('resendEmailCodeBtn') : $('sendEmailCodeBtn');
+    setBtnLoading(btn, busy, resending ? 'جارٍ إعادة إرسال الرمز…' : 'جارٍ إرسال الرمز…', resending ? OTP_RESEND_LABEL : OTP_SEND_LABEL);
+    disableAdminFields(busy, [resending ? 'resendEmailCodeBtn' : 'sendEmailCodeBtn']);
+    return;
+  }
+  if (scope === 'otp-verify') {
+    setBtnLoading($('verifyEmailCodeBtn'), busy, 'جارٍ التحقق من الرمز…', OTP_VERIFY_LABEL);
+    disableAdminFields(busy, ['verifyEmailCodeBtn']);
     return;
   }
   if (scope === 'reset') {
@@ -114,8 +146,6 @@ function setBusy(scope, value) {
   }
   if (scope === 'admin') {
     const btn = $('adminSubmit');
-    const password = $('loginPassword');
-    const back = $('adminBack');
     if (btn) {
       btn.disabled = busy;
       btn.classList.toggle('is-loading', busy);
@@ -126,8 +156,7 @@ function setBusy(scope, value) {
       const ic = btn.querySelector('.icon');
       if (ic) ic.hidden = busy;
     }
-    if (password) password.disabled = busy;
-    if (back) back.disabled = busy;
+    disableAdminFields(busy, ['adminSubmit']);
     return;
   }
   const btn = $('loginSubmit');
@@ -149,12 +178,14 @@ function setBusy(scope, value) {
 
 function mapAuthError(err) {
   const code = err?.code || '';
-  const msg = String(err?.message || '');
-  if (code === 'INVALID_CREDENTIALS') return 'كلمة مرور المشرف غير صحيحة. تحققوا من كلمة المرور وأعيدوا المحاولة.';
+  // backend.signIn wraps every failure as INVALID_CREDENTIALS with the Auth error in `cause`,
+  // so inspect the underlying message before treating it as a wrong password.
+  const msg = `${String(err?.message || '')} ${String(err?.cause?.message || '')}`;
   if (code === 'NOT_ADMIN') return 'هذا الحساب غير مصرح له بالدخول إلى لوحة التحكم. لوحة التحكم مخصصة للمشرف المعتمد فقط.';
   if (code === 'SETUP_INCOMPLETE') return 'قاعدة البيانات غير مهيأة بالكامل: نفّذوا ملف supabase/schema.sql في مشروع Supabase ثم أضيفوا بريد المشرف إلى جدول admins.';
-  if (/network|fetch|failed to fetch|load failed|timeout/i.test(msg + code)) return 'تعذّر الاتصال بخدمة المصادقة. تحققوا من اتصالكم بالإنترنت ثم أعيدوا المحاولة.';
-  if (/rate|too many/i.test(msg)) return 'محاولات كثيرة خلال وقت قصير. انتظروا دقيقة ثم أعيدوا المحاولة.';
+  if (/network|fetch|failed to fetch|load failed|timeout|networkerror/i.test(msg)) return 'تعذّر الاتصال بخدمة المصادقة. تحققوا من اتصالكم بالإنترنت ثم أعيدوا المحاولة.';
+  if (code === 'INVALID_CREDENTIALS') return 'كلمة مرور المشرف غير صحيحة. تحققوا من كلمة المرور وأعيدوا المحاولة.';
+  if (/rate|too many/i.test(msg + code)) return 'محاولات كثيرة خلال وقت قصير. انتظروا دقيقة ثم أعيدوا المحاولة.';
   if (/invalid.*email|email.*invalid/i.test(msg)) return 'صيغة البريد الإلكتروني غير صحيحة.';
   return 'تعذّر تسجيل الدخول. حاولوا مرة أخرى.';
 }
@@ -170,6 +201,73 @@ function mapResetRequestError(err) {
   }
   if (/invalid.*email|email.*invalid/i.test(msg + ' ' + code)) return 'صيغة البريد الإلكتروني غير صحيحة.';
   return 'تعذّر إرسال رابط إعادة التعيين. تحققوا من اتصالكم ثم أعيدوا المحاولة.';
+}
+
+function mapOtpSendError(err) {
+  const code = String(err?.code || '');
+  const msg = `${String(err?.message || '')} ${String(err?.cause?.message || '')}`;
+  if (/rate|too many|security purposes|over_email_send_rate_limit/i.test(`${code} ${msg}`)) {
+    return 'طُلب إرسال رمز التحقق مرات كثيرة خلال وقت قصير. انتظروا قليلًا ثم أعيدوا المحاولة.';
+  }
+  if (/signups?.*not.*allowed|signup.*disabled|user.*not.*found|otp_disabled|not allowed/i.test(`${code} ${msg}`)) {
+    return 'تعذّر إرسال الرمز: حساب المشرف غير متاح في Supabase Auth. تحققوا من إعداد الحساب.';
+  }
+  if (/network|fetch|failed to fetch|load failed|timeout/i.test(`${code} ${msg}`)) {
+    return 'تعذّر الاتصال بخدمة المصادقة. تحققوا من اتصالكم بالإنترنت ثم أعيدوا المحاولة.';
+  }
+  return 'تعذّر إرسال رمز التحقق إلى البريد. تحققوا من الاتصال ثم أعيدوا المحاولة.';
+}
+
+function mapOtpVerifyError(err) {
+  const code = String(err?.code || '');
+  const msg = `${String(err?.message || '')} ${String(err?.cause?.message || '')}`;
+  if (code === 'NOT_ADMIN') return 'هذا الحساب غير مصرح له بالدخول إلى لوحة التحكم. لوحة التحكم مخصصة للمشرف المعتمد فقط.';
+  if (code === 'SETUP_INCOMPLETE') return 'قاعدة البيانات غير مهيأة بالكامل: نفّذوا ملف supabase/schema.sql في مشروع Supabase ثم أضيفوا بريد المشرف إلى جدول admins.';
+  // Network failures carry the generic OTP_INVALID fallback code, so check the message before the code.
+  if (/network|fetch|failed to fetch|load failed|timeout|networkerror/i.test(msg)) {
+    return 'تعذّر الاتصال بخدمة المصادقة. تحققوا من اتصالكم بالإنترنت ثم أعيدوا المحاولة.';
+  }
+  if (/expired|otp_expired/i.test(`${code} ${msg}`)) {
+    return 'انتهت صلاحية رمز التحقق أو سبق استخدامه. اضغطوا «إعادة إرسال الرمز» للحصول على رمز جديد.';
+  }
+  if (code === 'OTP_INVALID' || /invalid|incorrect|not found|does not exist|unsupported/i.test(`${code} ${msg}`)) {
+    return 'رمز التحقق غير صحيح. تحققوا من أحدث رمز في بريدكم ثم أعيدوا المحاولة.';
+  }
+  if (/rate|too many|security purposes/i.test(`${code} ${msg}`)) {
+    return 'محاولات كثيرة خلال وقت قصير. انتظروا دقيقة ثم أعيدوا المحاولة.';
+  }
+  return 'تعذّر التحقق من رمز البريد. حاولوا مرة أخرى.';
+}
+
+// Accepts Latin or Arabic-Indic digits, strips separators and caps at 6 digits.
+function normalizeOtpDigits(value) {
+  return String(value || '')
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/\D+/g, '')
+    .slice(0, OTP_LENGTH);
+}
+
+function resetOtpUi() {
+  setError('otpError', '');
+  if ($('emailOtpCode')) $('emailOtpCode').value = '';
+  if ($('emailOtpHint')) $('emailOtpHint').textContent = OTP_HINT_IDLE;
+  if ($('emailOtpField')) $('emailOtpField').hidden = true;
+  if ($('sendEmailCodeBtn')) $('sendEmailCodeBtn').hidden = false;
+  if ($('verifyEmailCodeBtn')) $('verifyEmailCodeBtn').hidden = true;
+  if ($('resendEmailCodeBtn')) $('resendEmailCodeBtn').hidden = true;
+  setBtnLoading($('sendEmailCodeBtn'), false, '', OTP_SEND_LABEL);
+  setBtnLoading($('verifyEmailCodeBtn'), false, '', OTP_VERIFY_LABEL);
+  setBtnLoading($('resendEmailCodeBtn'), false, '', OTP_RESEND_LABEL);
+}
+
+function showOtpCodeStage() {
+  if ($('emailOtpHint')) $('emailOtpHint').textContent = OTP_HINT_CODE;
+  if ($('emailOtpField')) $('emailOtpField').hidden = false;
+  if ($('sendEmailCodeBtn')) $('sendEmailCodeBtn').hidden = true;
+  if ($('verifyEmailCodeBtn')) $('verifyEmailCodeBtn').hidden = false;
+  if ($('resendEmailCodeBtn')) $('resendEmailCodeBtn').hidden = false;
+  setTimeout(() => $('emailOtpCode')?.focus({ preventScroll: true }), 60);
 }
 
 function mapRecoveryError(err) {
@@ -216,23 +314,29 @@ function showAdminStep(identity) {
   setInfo('');
   resetPasswordVisibility();
   clearResetForm();
+  resetOtpUi();
   if ($('adminIdentityEmail')) $('adminIdentityEmail').textContent = identity.email;
   if ($('adminIdentityPhone')) $('adminIdentityPhone').textContent = identity.phone;
   if ($('loginPassword')) $('loginPassword').value = '';
-  // Password recovery needs the real Supabase backend; demo mode has no email delivery.
+  // Email-code sign-in and password recovery need the real Supabase backend; demo mode uses the local demo password only.
   if ($('forgotPasswordBtn')) $('forgotPasswordBtn').hidden = !isSupabaseConfigured;
+  if ($('emailOtpPanel')) $('emailOtpPanel').hidden = !isSupabaseConfigured;
+  if ($('adminOtpDivider')) $('adminOtpDivider').hidden = !isSupabaseConfigured;
   if ($('loginForm')) $('loginForm').hidden = true;
   if ($('adminForm')) $('adminForm').hidden = false;
   setHeading(ADMIN_TITLE, ADMIN_SUB);
-  setTimeout(() => $('loginPassword')?.focus({ preventScroll: true }), 80);
+  const first = isSupabaseConfigured ? $('sendEmailCodeBtn') : $('loginPassword');
+  setTimeout(() => first?.focus({ preventScroll: true }), 80);
 }
 
 function showUserStep({ focus = true } = {}) {
   pendingAdmin = null;
   recoveryActive = false;
   setError('adminError', '');
+  setInfo('');
   resetPasswordVisibility();
   clearResetForm();
+  resetOtpUi();
   if ($('loginPassword')) $('loginPassword').value = '';
   if ($('adminIdentityEmail')) $('adminIdentityEmail').textContent = '';
   if ($('adminIdentityPhone')) $('adminIdentityPhone').textContent = '';
@@ -383,12 +487,85 @@ async function handleUserSubmit(event) {
   }
 }
 
+// Passwordless admin sign-in, step 1: emails a 6-digit code to the admin address.
+async function handleSendEmailCode() {
+  if (busy || !pendingAdmin) return;
+  setError('otpError', '');
+  setError('adminError', '');
+  if (!isSupabaseConfigured) {
+    setError('otpError', 'رمز التحقق عبر البريد متاح فقط عند الاتصال بقاعدة البيانات (Supabase). الوضع التجريبي المحلي لا يرسل رسائل بريد.');
+    return;
+  }
+  const email = pendingAdmin.email;
+  setBusy('otp-send', true);
+  try {
+    await backend.sendEmailOtp(email);
+    if ($('emailOtpCode')) $('emailOtpCode').value = '';
+    showOtpCodeStage();
+    setInfo(`أرسلنا رمز تحقق مكوّنًا من 6 أرقام إلى ${email}. افتحوا بريدكم وأدخلوا الرمز في الخانة أعلاه للدخول دون كلمة مرور. إن لم تجدوا الرسالة فتحققوا من مجلد الرسائل غير المرغوب فيها (Spam).`);
+  } catch (err) {
+    setError('otpError', mapOtpSendError(err));
+  } finally {
+    setBusy('otp-send', false);
+  }
+}
+
+// Passwordless admin sign-in, step 2: verifies the code, checks public.admins and opens the dashboard.
+async function handleVerifyEmailCode() {
+  if (busy || !pendingAdmin) return;
+  setError('otpError', '');
+  setError('adminError', '');
+  if (!isSupabaseConfigured) {
+    setError('otpError', 'رمز التحقق عبر البريد متاح فقط عند الاتصال بقاعدة البيانات (Supabase). الوضع التجريبي المحلي لا يرسل رسائل بريد.');
+    return;
+  }
+  const codeEl = $('emailOtpCode');
+  const code = normalizeOtpDigits(codeEl?.value || '');
+  if (codeEl) codeEl.value = code;
+  if (code.length !== OTP_LENGTH) {
+    setError('otpError', `أدخلوا رمز التحقق المكوّن من ${OTP_LENGTH} أرقام المُرسل إلى بريد المشرف.`);
+    codeEl?.focus();
+    return;
+  }
+  setBusy('otp-verify', true);
+  try {
+    const session = await backend.verifyEmailOtp(pendingAdmin.email, code);
+    if (!session) throw Object.assign(new Error('NO_SESSION'), { code: 'NO_SESSION' });
+    const saved = saveUserSession({
+      email: pendingAdmin.email,
+      phone: pendingAdmin.phone,
+      role: 'admin',
+      adminVerified: true,
+    });
+    if (!isAdminUserSession(saved)) throw Object.assign(new Error('NOT_ADMIN'), { code: 'NOT_ADMIN' });
+    if (codeEl) codeEl.value = '';
+    // Full navigation so admin.html boots with both the local admin session and Supabase Auth session.
+    location.replace('admin.html');
+  } catch (err) {
+    if (err?.code === 'SETUP_INCOMPLETE') {
+      showSetupProblem('قاعدة البيانات غير مهيأة بالكامل: نفّذوا ملف supabase/schema.sql ثم أضيفوا بريد المشرف إلى جدول admins.');
+    }
+    setError('otpError', mapOtpVerifyError(err));
+    setBusy('otp-verify', false);
+    // Wrong, expired or already-used code: select it so the next paste/typing replaces it cleanly.
+    if (err?.code === 'OTP_INVALID' || /otp_expired|otp_invalid|invalid.*token|token.*invalid/i.test(`${err?.code || ''} ${err?.message || ''}`)) {
+      codeEl?.focus();
+      codeEl?.select();
+    }
+  }
+}
+
 async function handleAdminSubmit(event) {
   event.preventDefault();
   if (busy || !pendingAdmin) return;
   setError('adminError', '');
   const passwordEl = $('loginPassword');
   const password = String(passwordEl?.value || '');
+  // Once the emailed code is requested, pressing Enter in the code box submits this form too.
+  if (!password && isSupabaseConfigured && !$('emailOtpField')?.hidden) {
+    await handleVerifyEmailCode();
+    return;
+  }
   if (!password) {
     setError('adminError', 'أدخلوا كلمة مرور المشرف.');
     passwordEl?.focus();
@@ -457,6 +634,9 @@ function bindEvents() {
     showUserStep();
   });
   $('forgotPasswordBtn')?.addEventListener('click', handleForgotPassword);
+  $('sendEmailCodeBtn')?.addEventListener('click', handleSendEmailCode);
+  $('resendEmailCodeBtn')?.addEventListener('click', handleSendEmailCode);
+  $('verifyEmailCodeBtn')?.addEventListener('click', handleVerifyEmailCode);
   $('resetCancel')?.addEventListener('click', async () => {
     if (busy) return;
     setError('resetError', '');
@@ -469,6 +649,12 @@ function bindEvents() {
     $(id)?.addEventListener('input', () => setError('loginError', ''));
   }
   $('loginPassword')?.addEventListener('input', () => setError('adminError', ''));
+  $('emailOtpCode')?.addEventListener('input', () => {
+    const el = $('emailOtpCode');
+    const clean = normalizeOtpDigits(el?.value || '');
+    if (el && el.value !== clean) el.value = clean;
+    setError('otpError', '');
+  });
   for (const id of ['newPassword', 'confirmPassword']) {
     $(id)?.addEventListener('input', () => setError('resetError', ''));
   }

@@ -342,6 +342,8 @@ const demoBackend = {
     return () => demoAuthListeners.delete(cb);
   },
   async isAdmin() { return Boolean(demoSession()); },
+  async sendEmailOtp() { throw fail('NOT_DEMO'); },
+  async verifyEmailOtp() { throw fail('NOT_DEMO'); },
   async resetPasswordForEmail() { throw fail('NOT_DEMO'); },
   async recoverSessionFromUrl() { return { active: false, error: null }; },
   async updatePassword() { throw fail('NOT_DEMO'); },
@@ -624,6 +626,42 @@ const supabaseBackend = {
       throw supaError(error);
     }
     return data === true;
+  },
+
+  // Passwordless admin sign-in: emails a 6-digit OTP to the existing admin address
+  // (never creates a new user; the email template must include {{ .Token }}).
+  async sendEmailOtp(email) {
+    const { error } = await supabaseClient.auth.signInWithOtp({
+      email: String(email || '').trim(),
+      options: { shouldCreateUser: false },
+    });
+    if (error) throw supaError(error, 'OTP_SEND_FAILED');
+    return true;
+  },
+
+  // Verifies the emailed 6-digit OTP, opens a real Supabase Auth session and requires
+  // membership in public.admins (RLS still protects every dashboard query).
+  async verifyEmailOtp(email, token) {
+    const { data, error } = await supabaseClient.auth.verifyOtp({
+      email: String(email || '').trim(),
+      token: String(token || '').trim(),
+      type: 'email',
+    });
+    if (error) throw supaError(error, 'OTP_INVALID');
+    let admin = false;
+    try {
+      admin = await supabaseBackend.isAdmin();
+    } catch (err) {
+      await supabaseClient.auth.signOut().catch(() => {});
+      throw err;
+    }
+    if (!admin) {
+      await supabaseClient.auth.signOut().catch(() => {});
+      throw fail('NOT_ADMIN');
+    }
+    const session = data?.session || null;
+    await syncRealtimeAuth(session);
+    return session;
   },
 
   // Sends the Supabase password-recovery email (link redirects back to redirectTo).
