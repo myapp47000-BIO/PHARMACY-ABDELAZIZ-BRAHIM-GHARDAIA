@@ -342,6 +342,9 @@ const demoBackend = {
     return () => demoAuthListeners.delete(cb);
   },
   async isAdmin() { return Boolean(demoSession()); },
+  async resetPasswordForEmail() { throw fail('NOT_DEMO'); },
+  async recoverSessionFromUrl() { return { active: false, error: null }; },
+  async updatePassword() { throw fail('NOT_DEMO'); },
 
   async getOrders() {
     return deepClone(readDemoStore().orders.slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
@@ -621,6 +624,65 @@ const supabaseBackend = {
       throw supaError(error);
     }
     return data === true;
+  },
+
+  // Sends the Supabase password-recovery email (link redirects back to redirectTo).
+  async resetPasswordForEmail(email, redirectTo) {
+    const options = redirectTo ? { redirectTo } : undefined;
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(String(email || '').trim(), options);
+    if (error) throw supaError(error, 'RESET_FAILED');
+    return true;
+  },
+
+  // Handles the recovery link landing on login.html (#access_token…, ?code=… or ?token_hash=…),
+  // establishes the short-lived recovery session and strips the tokens from the URL.
+  async recoverSessionFromUrl() {
+    if (typeof window === 'undefined') return { active: false, error: null };
+    const url = new URL(window.location.href);
+    const hashParams = new URLSearchParams(String(url.hash || '').replace(/^#/, ''));
+    const query = url.searchParams;
+    const stripRecoveryParams = () => {
+      const clean = new URL(url.href);
+      clean.hash = '';
+      ['code', 'token_hash', 'type', 'error', 'error_code', 'error_description'].forEach((k) => clean.searchParams.delete(k));
+      try { window.history.replaceState(null, '', clean.pathname + clean.search + clean.hash); } catch { /* ignore */ }
+    };
+    const errCode = hashParams.get('error_code') || query.get('error_code') || hashParams.get('error') || query.get('error');
+    if (errCode) {
+      const desc = hashParams.get('error_description') || query.get('error_description') || errCode;
+      if (hashParams.has('error') || hashParams.has('error_code') || query.has('error') || query.has('error_code') || query.has('error_description')) stripRecoveryParams();
+      const err = new Error(desc);
+      err.code = errCode;
+      return { active: false, error: err };
+    }
+    const type = hashParams.get('type') || query.get('type') || '';
+    const accessToken = hashParams.get('access_token');
+    const refreshToken = hashParams.get('refresh_token');
+    let res = null;
+    let isRecovery = false;
+    if (accessToken && refreshToken && type === 'recovery') {
+      isRecovery = true;
+      res = await supabaseClient.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+    } else if (query.get('code')) {
+      isRecovery = true;
+      res = await supabaseClient.auth.exchangeCodeForSession(query.get('code'));
+    } else if (query.get('token_hash') && type === 'recovery') {
+      isRecovery = true;
+      res = await supabaseClient.auth.verifyOtp({ type: 'recovery', token_hash: query.get('token_hash') });
+    }
+    if (!isRecovery) return { active: false, error: null };
+    stripRecoveryParams();
+    if (res?.error) throw supaError(res.error, 'RECOVERY_FAILED');
+    const session = res?.data?.session || null;
+    if (!session) return { active: false, error: fail('RECOVERY_FAILED') };
+    await syncRealtimeAuth(session);
+    return { active: true, error: null };
+  },
+
+  async updatePassword(password) {
+    const { data, error } = await supabaseClient.auth.updateUser({ password: String(password || '') });
+    if (error) throw supaError(error, 'PASSWORD_UPDATE_FAILED');
+    return data?.user || null;
   },
 
   async getOrders() {

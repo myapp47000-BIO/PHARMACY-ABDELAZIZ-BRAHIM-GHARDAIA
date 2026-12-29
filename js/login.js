@@ -2,6 +2,8 @@
 //  - Regular visitors: email + phone → direct entry to the store (no password).
 //  - Approved admin (exact email + phone from config.js): password step via Supabase Auth,
 //    then dashboard. Dashboard data stays protected server-side by Supabase Auth + RLS.
+//  - Forgot password (admin password step only, Supabase mode): sends a Supabase recovery
+//    email; its link returns to login.html where the admin sets a new password.
 import { initBackend, backend, isSupabaseConfigured } from './backend.js';
 import { initPWA } from './pwa.js';
 import { normalizePhoneLocal } from './utils.js';
@@ -16,9 +18,15 @@ const BASE_TITLE = 'تسجيل الدخول';
 const BASE_SUB = 'أدخلوا بريدكم الإلكتروني ورقم هاتفكم للدخول مباشرةً إلى التطبيق دون كلمة مرور.';
 const ADMIN_TITLE = 'دخول المشرف المعتمد';
 const ADMIN_SUB = 'أدخلوا كلمة مرور المشرف لإظهار لوحة التحكم والصلاحيات.';
+const RESET_TITLE = 'إعادة تعيين كلمة المرور';
+const RESET_SUB = 'أدخلوا كلمة المرور الجديدة لحساب المشرف المعتمد ثم احفظوها.';
+const MIN_PASSWORD_LENGTH = 8;
+const FORGOT_LABEL = 'نسيت كلمة المرور؟ إرسال رابط إعادة التعيين';
 
 let busy = false;
 let pendingAdmin = null;
+let recoveryActive = false;
+let recoveryChecking = false;
 
 function setError(id, message) {
   const box = $(id);
@@ -47,9 +55,9 @@ function setHeading(title, sub) {
   if ($('loginSub')) $('loginSub').textContent = sub;
 }
 
-function resetPasswordVisibility() {
-  const input = $('loginPassword');
-  const btn = $('togglePassword');
+function resetFieldVisibility(inputId, btnId) {
+  const input = $(inputId);
+  const btn = $(btnId);
   if (input) input.type = 'password';
   if (btn) {
     btn.setAttribute('aria-pressed', 'false');
@@ -58,8 +66,52 @@ function resetPasswordVisibility() {
   }
 }
 
+function resetPasswordVisibility() {
+  resetFieldVisibility('loginPassword', 'togglePassword');
+}
+
+function resetResetVisibility() {
+  resetFieldVisibility('newPassword', 'toggleNewPassword');
+  resetFieldVisibility('confirmPassword', 'toggleConfirmPassword');
+}
+
+function clearResetForm() {
+  resetResetVisibility();
+  for (const id of ['newPassword', 'confirmPassword']) {
+    if ($(id)) $(id).value = '';
+  }
+  setError('resetError', '');
+  if ($('resetForm')) $('resetForm').hidden = true;
+}
+
+function setBtnLoading(btn, loading, busyText, idleText) {
+  if (!btn) return;
+  btn.disabled = loading;
+  btn.classList.toggle('is-loading', loading);
+  const label = btn.querySelector('.btn-label');
+  if (label && idleText) label.textContent = loading ? busyText : idleText;
+  const spinner = btn.querySelector('.spinner');
+  if (spinner) spinner.hidden = !loading;
+  const ic = btn.querySelector('.icon');
+  if (ic) ic.hidden = loading;
+}
+
 function setBusy(scope, value) {
   busy = Boolean(value);
+  if (scope === 'forgot') {
+    setBtnLoading($('forgotPasswordBtn'), busy, 'جارٍ إرسال رابط إعادة التعيين…', FORGOT_LABEL);
+    if ($('adminSubmit')) $('adminSubmit').disabled = busy;
+    if ($('adminBack')) $('adminBack').disabled = busy;
+    return;
+  }
+  if (scope === 'reset') {
+    setBtnLoading($('resetSubmit'), busy, 'جارٍ حفظ كلمة المرور…', 'حفظ كلمة المرور الجديدة');
+    for (const id of ['newPassword', 'confirmPassword', 'toggleNewPassword', 'toggleConfirmPassword', 'resetCancel']) {
+      const el = $(id);
+      if (el) el.disabled = busy;
+    }
+    return;
+  }
   if (scope === 'admin') {
     const btn = $('adminSubmit');
     const password = $('loginPassword');
@@ -107,15 +159,68 @@ function mapAuthError(err) {
   return 'تعذّر تسجيل الدخول. حاولوا مرة أخرى.';
 }
 
+function mapResetRequestError(err) {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || '');
+  if (/rate|too many|security purposes/i.test(msg + ' ' + code)) {
+    return 'طُلب إرسال رابط إعادة التعيين مرات كثيرة خلال وقت قصير. انتظروا بضع دقائق ثم أعيدوا المحاولة.';
+  }
+  if (/network|fetch|failed to fetch|load failed|timeout/i.test(msg + ' ' + code)) {
+    return 'تعذّر الاتصال بخدمة المصادقة. تحققوا من اتصالكم بالإنترنت ثم أعيدوا المحاولة.';
+  }
+  if (/invalid.*email|email.*invalid/i.test(msg + ' ' + code)) return 'صيغة البريد الإلكتروني غير صحيحة.';
+  return 'تعذّر إرسال رابط إعادة التعيين. تحققوا من اتصالكم ثم أعيدوا المحاولة.';
+}
+
+function mapRecoveryError(err) {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || '');
+  if (/expired|otp_expired/i.test(code + ' ' + msg)) {
+    return 'انتهت صلاحية رابط إعادة التعيين أو سبق استخدامه. اطلبوا رابطًا جديدًا بزر «نسيت كلمة المرور؟» ثم افتحوا أحدث رسالة.';
+  }
+  if (/access_denied|invalid|missing|token/i.test(code + ' ' + msg)) {
+    return 'رابط إعادة التعيين غير صالح. اطلبوا رابطًا جديدًا بزر «نسيت كلمة المرور؟» ثم افتحوا أحدث رسالة.';
+  }
+  if (/network|fetch|failed to fetch|load failed|timeout/i.test(msg + ' ' + code)) {
+    return 'تعذّر الاتصال بخدمة المصادقة للتحقق من رابط إعادة التعيين. تحققوا من اتصالكم ثم أعيدوا فتح الرابط.';
+  }
+  return 'تعذّر التحقق من رابط إعادة التعيين. اطلبوا رابطًا جديدًا بزر «نسيت كلمة المرور؟».';
+}
+
+function mapPasswordUpdateError(err) {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || '');
+  if (/same_password/i.test(code + ' ' + msg)) {
+    return 'كلمة المرور الجديدة يجب أن تختلف عن كلمة المرور الحالية. اختاروا كلمة مرور أخرى.';
+  }
+  if (/weak_password|password should be|password is too weak|password.*characters/i.test(code + ' ' + msg)) {
+    return `كلمة المرور ضعيفة. استخدموا ${MIN_PASSWORD_LENGTH} أحرف على الأقل مع مزيج من الحروف والأرقام والرموز.`;
+  }
+  if (/session|jwt|expired|not allowed|reauthentication/i.test(code + ' ' + msg)) {
+    return 'انتهت صلاحية جلسة إعادة التعيين. اضغطوا «العودة إلى تسجيل الدخول» ثم اطلبوا رابطًا جديدًا.';
+  }
+  if (/rate|too many/i.test(msg + ' ' + code)) {
+    return 'محاولات كثيرة خلال وقت قصير. انتظروا قليلًا ثم أعيدوا المحاولة.';
+  }
+  if (/network|fetch|failed to fetch|load failed|timeout/i.test(msg + ' ' + code)) {
+    return 'تعذّر الاتصال بخدمة المصادقة. تحققوا من اتصالكم بالإنترنت ثم أعيدوا المحاولة.';
+  }
+  return 'تعذّر حفظ كلمة المرور الجديدة. حاولوا مرة أخرى.';
+}
+
 function showAdminStep(identity) {
   pendingAdmin = { ...identity };
+  recoveryActive = false;
   setError('loginError', '');
   setError('adminError', '');
   setInfo('');
   resetPasswordVisibility();
+  clearResetForm();
   if ($('adminIdentityEmail')) $('adminIdentityEmail').textContent = identity.email;
   if ($('adminIdentityPhone')) $('adminIdentityPhone').textContent = identity.phone;
   if ($('loginPassword')) $('loginPassword').value = '';
+  // Password recovery needs the real Supabase backend; demo mode has no email delivery.
+  if ($('forgotPasswordBtn')) $('forgotPasswordBtn').hidden = !isSupabaseConfigured;
   if ($('loginForm')) $('loginForm').hidden = true;
   if ($('adminForm')) $('adminForm').hidden = false;
   setHeading(ADMIN_TITLE, ADMIN_SUB);
@@ -124,8 +229,10 @@ function showAdminStep(identity) {
 
 function showUserStep({ focus = true } = {}) {
   pendingAdmin = null;
+  recoveryActive = false;
   setError('adminError', '');
   resetPasswordVisibility();
+  clearResetForm();
   if ($('loginPassword')) $('loginPassword').value = '';
   if ($('adminIdentityEmail')) $('adminIdentityEmail').textContent = '';
   if ($('adminIdentityPhone')) $('adminIdentityPhone').textContent = '';
@@ -138,6 +245,93 @@ function showUserStep({ focus = true } = {}) {
     if (phone?.value.trim()) phone.focus({ preventScroll: true });
     else if (email?.value.trim()) phone?.focus({ preventScroll: true });
     else email?.focus({ preventScroll: true });
+  }
+}
+
+function showResetStep() {
+  pendingAdmin = null;
+  recoveryActive = true;
+  setError('loginError', '');
+  setError('adminError', '');
+  setError('resetError', '');
+  setInfo('');
+  resetPasswordVisibility();
+  resetResetVisibility();
+  for (const id of ['newPassword', 'confirmPassword']) {
+    if ($(id)) $(id).value = '';
+  }
+  if ($('loginForm')) $('loginForm').hidden = true;
+  if ($('adminForm')) $('adminForm').hidden = true;
+  if ($('resetForm')) $('resetForm').hidden = false;
+  setHeading(RESET_TITLE, RESET_SUB);
+  setTimeout(() => $('newPassword')?.focus({ preventScroll: true }), 80);
+}
+
+async function handleForgotPassword() {
+  if (busy || !pendingAdmin) return;
+  setError('adminError', '');
+  if (!isSupabaseConfigured) {
+    setError('adminError', 'إرسال رابط إعادة التعيين عبر البريد متاح فقط عند الاتصال بقاعدة البيانات (Supabase). الوضع التجريبي المحلي لا يرسل رسائل بريد.');
+    return;
+  }
+  const email = pendingAdmin.email;
+  setInfo('');
+  setBusy('forgot', true);
+  try {
+    const redirectTo = new URL('login.html', location.href).href;
+    await backend.resetPasswordForEmail(email, redirectTo);
+    setInfo(`أرسلنا رابط إعادة تعيين كلمة المرور إلى ${email}. افتحوا بريدكم واضغطوا الرابط لتعيين كلمة مرور جديدة. إن لم تجدوا الرسالة فتحققوا من مجلد الرسائل غير المرغوب فيها (Spam).`);
+  } catch (err) {
+    setError('adminError', mapResetRequestError(err));
+  } finally {
+    setBusy('forgot', false);
+  }
+}
+
+async function handleResetSubmit(event) {
+  event.preventDefault();
+  if (busy) return;
+  setError('resetError', '');
+  const newEl = $('newPassword');
+  const confirmEl = $('confirmPassword');
+  const password = String(newEl?.value || '');
+  const confirm = String(confirmEl?.value || '');
+  if (!password) {
+    setError('resetError', 'أدخلوا كلمة المرور الجديدة.');
+    newEl?.focus();
+    return;
+  }
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    setError('resetError', `كلمة المرور الجديدة يجب أن تتكون من ${MIN_PASSWORD_LENGTH} أحرف على الأقل.`);
+    newEl?.focus();
+    return;
+  }
+  if (!confirm) {
+    setError('resetError', 'أعيدوا كتابة كلمة المرور الجديدة في خانة التأكيد.');
+    confirmEl?.focus();
+    return;
+  }
+  if (password !== confirm) {
+    setError('resetError', 'كلمتا المرور غير متطابقتين. أعيدوا كتابة تأكيد كلمة المرور.');
+    confirmEl?.focus();
+    confirmEl?.select();
+    return;
+  }
+  if (!isSupabaseConfigured || !recoveryActive) {
+    setError('resetError', 'جلسة إعادة التعيين غير صالحة. اطلبوا رابطًا جديدًا من صفحة الدخول ثم أعيدوا المحاولة.');
+    return;
+  }
+
+  setBusy('reset', true);
+  try {
+    await backend.updatePassword(password);
+    // The recovery session only exists to change the password: close it and require a fresh login.
+    try { await backend.signOut(); } catch { /* ignore */ }
+    try { clearUserSession(); } catch { /* ignore */ }
+    location.replace('login.html?reset=success');
+  } catch (err) {
+    setError('resetError', mapPasswordUpdateError(err));
+    setBusy('reset', false);
   }
 }
 
@@ -238,23 +432,10 @@ function prefillFromLocalSession() {
   if (phoneEl && !phoneEl.value) phoneEl.value = session.phone;
 }
 
-function bindEvents() {
-  $('loginForm')?.addEventListener('submit', handleUserSubmit);
-  $('adminForm')?.addEventListener('submit', handleAdminSubmit);
-  $('adminBack')?.addEventListener('click', () => {
-    if (busy) return;
-    setError('adminError', '');
-    showUserStep();
-  });
-
-  for (const id of ['loginEmail', 'loginPhone']) {
-    $(id)?.addEventListener('input', () => setError('loginError', ''));
-  }
-  $('loginPassword')?.addEventListener('input', () => setError('adminError', ''));
-
-  $('togglePassword')?.addEventListener('click', () => {
-    const input = $('loginPassword');
-    const btn = $('togglePassword');
+function bindPasswordToggle(inputId, btnId) {
+  $(btnId)?.addEventListener('click', () => {
+    const input = $(inputId);
+    const btn = $(btnId);
     if (!input || !btn) return;
     const show = input.type === 'password';
     input.type = show ? 'text' : 'password';
@@ -266,6 +447,72 @@ function bindEvents() {
   });
 }
 
+function bindEvents() {
+  $('loginForm')?.addEventListener('submit', handleUserSubmit);
+  $('adminForm')?.addEventListener('submit', handleAdminSubmit);
+  $('resetForm')?.addEventListener('submit', handleResetSubmit);
+  $('adminBack')?.addEventListener('click', () => {
+    if (busy) return;
+    setError('adminError', '');
+    showUserStep();
+  });
+  $('forgotPasswordBtn')?.addEventListener('click', handleForgotPassword);
+  $('resetCancel')?.addEventListener('click', async () => {
+    if (busy) return;
+    setError('resetError', '');
+    // Drop the short-lived recovery session before returning to the normal sign-in form.
+    try { await backend.signOut(); } catch { /* ignore */ }
+    showUserStep();
+  });
+
+  for (const id of ['loginEmail', 'loginPhone']) {
+    $(id)?.addEventListener('input', () => setError('loginError', ''));
+  }
+  $('loginPassword')?.addEventListener('input', () => setError('adminError', ''));
+  for (const id of ['newPassword', 'confirmPassword']) {
+    $(id)?.addEventListener('input', () => setError('resetError', ''));
+  }
+
+  bindPasswordToggle('loginPassword', 'togglePassword');
+  bindPasswordToggle('newPassword', 'toggleNewPassword');
+  bindPasswordToggle('confirmPassword', 'toggleConfirmPassword');
+
+  // A recovery link pasted into an already-open login.html tab only changes the hash
+  // (no page reload), so handle it here too.
+  window.addEventListener('hashchange', async () => {
+    if (busy || recoveryChecking) return;
+    if (!/(access_token|type=recovery|token_hash|error_code|[#?&]error=)/.test(location.hash)) return;
+    const result = await handleRecoveryLanding();
+    // A rejected link must be visible: bring back the user form if the admin or reset form was showing.
+    if (result.problem && $('loginForm')?.hidden) showUserStep({ focus: false });
+  });
+}
+
+// Handles a recovery link landing on login.html (#access_token…&type=recovery, ?code=…,
+// ?token_hash=…&type=recovery or Supabase error params). Returns whether the reset form was opened
+// and whether the link was rejected, so boot() can keep the login form (and its error) visible.
+async function handleRecoveryLanding() {
+  if (!isSupabaseConfigured || recoveryChecking) return { active: false, problem: false };
+  recoveryChecking = true;
+  try {
+    const recovery = await backend.recoverSessionFromUrl();
+    if (recovery?.active) {
+      showResetStep();
+      return { active: true, problem: false };
+    }
+    if (recovery?.error) {
+      setError('loginError', mapRecoveryError(recovery.error));
+      return { active: false, problem: true };
+    }
+    return { active: false, problem: false };
+  } catch (err) {
+    setError('loginError', mapRecoveryError(err));
+    return { active: false, problem: true };
+  } finally {
+    recoveryChecking = false;
+  }
+}
+
 async function boot() {
   initPWA({ install: false });
   bindEvents();
@@ -273,8 +520,18 @@ async function boot() {
   const params = new URLSearchParams(location.search);
   const logoutNotice = params.get('logout');
   const expiredNotice = params.get('expired');
+  const resetNotice = params.get('reset');
   if (logoutNotice) setInfo('تم تسجيل الخروج بنجاح. يمكنكم الدخول مجددًا.');
   else if (expiredNotice) setInfo('انتهت الجلسة. يرجى تسجيل الدخول مجددًا.');
+  else if (resetNotice === 'success') {
+    setInfo('تم تعيين كلمة المرور الجديدة بنجاح. يمكنكم الآن الدخول إلى لوحة التحكم بكلمة المرور الجديدة.');
+    // Tidy the address bar so reloading the page does not repeat the message.
+    try {
+      const clean = new URL(location.href);
+      clean.searchParams.delete('reset');
+      history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
+    } catch { /* ignore */ }
+  }
 
   try {
     await initBackend();
@@ -284,9 +541,19 @@ async function boot() {
     return;
   }
 
+  // Password-recovery link landing runs BEFORE the existing-session redirect so a recovery
+  // link always shows the new-password form instead of jumping straight to the dashboard.
+  let recoveryProblem = false;
+  if (isSupabaseConfigured) {
+    const recovery = await handleRecoveryLanding();
+    if (recovery.active) return;
+    recoveryProblem = recovery.problem;
+  }
+
   // Only skip the form when BOTH the verified local admin session and the real Supabase admin session exist.
+  // When a recovery link just failed, keep the form visible so its error message is not hidden by a redirect.
   try {
-    const existing = await backend.getSession();
+    const existing = recoveryProblem ? null : await backend.getSession();
     if (existing) {
       const local = getUserSession();
       const admin = getAdminIdentity();
@@ -307,7 +574,7 @@ async function boot() {
 
   prefillFromLocalSession();
 
-  if (!logoutNotice && !expiredNotice && !isSupabaseConfigured) {
+  if (!logoutNotice && !expiredNotice && resetNotice !== 'success' && !isSupabaseConfigured) {
     setInfo('الوضع التجريبي المحلي مفعّل: لحساب المشرف استخدموا بريد المشرف وهاتفه وكلمة المرور التجريبية.');
   }
 
