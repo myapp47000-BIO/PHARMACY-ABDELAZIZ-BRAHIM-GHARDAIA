@@ -127,6 +127,8 @@ function showUserStep({ focus = true } = {}) {
   setError('adminError', '');
   resetPasswordVisibility();
   if ($('loginPassword')) $('loginPassword').value = '';
+  if ($('adminIdentityEmail')) $('adminIdentityEmail').textContent = '';
+  if ($('adminIdentityPhone')) $('adminIdentityPhone').textContent = '';
   if ($('adminForm')) $('adminForm').hidden = true;
   if ($('loginForm')) $('loginForm').hidden = false;
   setHeading(BASE_TITLE, BASE_SUB);
