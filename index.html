@@ -30,11 +30,16 @@
     // the tokens land on the home page. Forward them untouched to login.html, which handles
     // #access_token…&type=recovery, ?code=…, ?token_hash=… and error params.
     (function () {
-      var h = location.hash || '';
-      var s = location.search || '';
-      if (/(access_token=|type=recovery|error_code=|[#&]error=)/.test(h) || /([?&](code|token_hash|error_code)=|[?&]error=)/.test(s)) {
-        location.replace('login.html' + s + h);
+      function forwardRecovery() {
+        var h = location.hash || '';
+        var s = location.search || '';
+        if (/(access_token=|type=recovery|error_code=|[#&]error=)/.test(h) || /([?&](code|token_hash|error_code)=|[?&]error=)/.test(s)) {
+          location.replace('login.html' + s + h);
+          return true;
+        }
+        return false;
       }
+      if (!forwardRecovery()) window.addEventListener('hashchange', forwardRecovery);
     })();
   </script>
   <script src="config.js"></script>
