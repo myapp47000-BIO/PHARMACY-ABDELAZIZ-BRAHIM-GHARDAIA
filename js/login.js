@@ -227,14 +227,6 @@ async function handleAdminSubmit(event) {
   }
 }
 
-function fillAdminIdentityUI() {
-  const admin = getAdminIdentity();
-  if ($('adminChipEmail')) $('adminChipEmail').textContent = admin.email;
-  if ($('adminChipPhone')) $('adminChipPhone').textContent = admin.phone;
-  if ($('adminIdentityEmail')) $('adminIdentityEmail').textContent = admin.email;
-  if ($('adminIdentityPhone')) $('adminIdentityPhone').textContent = admin.phone;
-}
-
 function prefillFromLocalSession() {
   const session = getUserSession();
   if (!session) return;
@@ -274,7 +266,6 @@ function bindEvents() {
 
 async function boot() {
   initPWA({ install: false });
-  fillAdminIdentityUI();
   bindEvents();
 
   const params = new URLSearchParams(location.search);
