@@ -25,6 +25,18 @@
   <link rel="preload" href="assets/fonts/readex-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/store.css">
+  <script>
+    // Defense in depth: if Supabase falls back to the Site URL for a password-recovery link,
+    // the tokens land on the home page. Forward them untouched to login.html, which handles
+    // #access_token…&type=recovery, ?code=…, ?token_hash=… and error params.
+    (function () {
+      var h = location.hash || '';
+      var s = location.search || '';
+      if (/(access_token=|type=recovery|error_code=|[#&]error=)/.test(h) || /([?&](code|token_hash|error_code)=|[?&]error=)/.test(s)) {
+        location.replace('login.html' + s + h);
+      }
+    })();
+  </script>
   <script src="config.js"></script>
   <script type="module" src="js/store.js"></script>
   <script type="application/ld+json">
