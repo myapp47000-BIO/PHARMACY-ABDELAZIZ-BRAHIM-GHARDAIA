@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Crème hydratante"><defs><filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="16" stdDeviation="15" flood-color="#0F172A" flood-opacity=".2"/></filter><filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter><linearGradient id="body" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0F766E"/><stop offset=".3" stop-color="#2AA79F"/><stop offset=".72" stop-color="#2AA79F"/><stop offset="1" stop-color="#0F766E"/></linearGradient><linearGradient id="lid" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0B5A54"/><stop offset=".32" stop-color="#167F77"/><stop offset=".72" stop-color="#167F77"/><stop offset="1" stop-color="#0B5A54"/></linearGradient></defs><defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EEF9F7"/><stop offset="1" stop-color="#DAF1EC"/></linearGradient>
+</defs>
+<rect width="600" height="600" fill="url(#bg)"/>
+<circle cx="510" cy="86" r="168" fill="#C0E7DF" opacity=".62"/>
+<circle cx="66" cy="540" r="150" fill="#D2EEE8" opacity=".55"/>
+<circle cx="64" cy="78" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="64" cy="95" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="64" cy="112" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="64" cy="129" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="64" cy="146" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="81" cy="78" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="81" cy="95" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="81" cy="112" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="81" cy="129" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="81" cy="146" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="98" cy="78" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="98" cy="95" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="98" cy="112" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="98" cy="129" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="98" cy="146" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="115" cy="78" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="115" cy="95" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="115" cy="112" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="115" cy="129" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="115" cy="146" r="3" fill="#0F766E" opacity=".28"/>
+<circle cx="520" cy="500" r="52" fill="none" stroke="#C0E7DF" stroke-width="16" opacity=".9"/><ellipse cx="300" cy="500" rx="172" ry="22" fill="#0F172A" opacity=".16"/><ellipse cx="300" cy="500" rx="134" ry="12" fill="#0F172A" opacity=".12"/><g filter="url(#shadow)"><rect x="184" y="292" width="232" height="186" rx="44" fill="url(#body)"/><rect x="202" y="308" width="22" height="142" rx="11" fill="#fff" opacity=".28"/><path d="M386 310 q20 34 18 86 q-2 46 -22 64 q16 -44 12 -88 q-2 -38 -8 -62z" fill="#0F172A" opacity=".1"/><rect x="172" y="466" width="256" height="24" rx="12" fill="#0F172A" opacity=".09"/><rect x="192" y="232" width="216" height="88" rx="28" fill="url(#lid)"/><rect x="192" y="290" width="216" height="18" fill="#0F172A" opacity=".12"/><rect x="214" y="244" width="24" height="36" rx="12" fill="#fff" opacity=".26"/><rect x="220" y="262" width="4" height="56" rx="2" fill="#fff" opacity=".08"/><rect x="238" y="262" width="4" height="56" rx="2" fill="#fff" opacity=".08"/><rect x="256" y="262" width="4" height="56" rx="2" fill="#fff" opacity=".08"/><rect x="274" y="262" width="4" height="56" rx="2" fill="#fff" opacity=".08"/><rect x="292" y="262" width="4" height="56" rx="2" fill="#fff" opacity=".08"/><rect x="310" y="262" width="4" height="56" rx="2" fill="#fff" opacity=".08"/><rect x="328" y="262" width="4" height="56" rx="2" fill="#fff" opacity=".08"/><rect x="346" y="262" width="4" height="56" rx="2" fill="#fff" opacity=".08"/><rect x="364" y="262" width="4" height="56" rx="2" fill="#fff" opacity=".08"/><rect x="382" y="262" width="4" height="56" rx="2" fill="#fff" opacity=".08"/><rect x="218" y="334" width="164" height="112" rx="24" fill="#fff" opacity=".96"/><text x="300" y="361" font-family="Arial, 'Segoe UI', Tahoma, sans-serif" font-size="11" font-weight="700" fill="#0F766E" text-anchor="middle" letter-spacing="1.3" opacity="1">DERMOCARE</text><text x="300" y="397" font-family="Arial, 'Segoe UI', Tahoma, sans-serif" font-size="32" font-weight="800" fill="#0F172A" text-anchor="middle" letter-spacing="0" opacity="1">24H</text><text x="300" y="422" font-family="Arial, 'Segoe UI', Tahoma, sans-serif" font-size="11.5" font-weight="600" fill="#64748B" text-anchor="middle" letter-spacing="0" opacity="1">HYDRATATION INTENSE</text><rect x="276" y="432" width="48" height="3" rx="1.5" fill="#0F766E" opacity=".6"/></g></svg>

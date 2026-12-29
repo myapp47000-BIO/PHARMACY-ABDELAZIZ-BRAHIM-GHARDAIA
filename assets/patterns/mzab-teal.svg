@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">
+  <g fill="none" stroke="#0F766E" stroke-width="1.5" opacity="0.9">
+    <path d="M36 8 L64 36 L36 64 L8 36 Z"/>
+    <path d="M108 8 L136 36 L108 64 L80 36 Z"/>
+    <path d="M36 80 L64 108 L36 136 L8 108 Z"/>
+    <path d="M108 80 L136 108 L108 136 L80 108 Z"/>
+    <path d="M72 0 L108 36 L72 72 L36 36 Z"/>
+    <path d="M72 72 L108 108 L72 144 L36 108 Z"/>
+  </g>
+</svg>
