@@ -109,6 +109,9 @@ let settingsRenderedJSON = null; // settings snapshot currently rendered in #set
 let productDraft = null; // { id, image_url }
 let productSaving = false;
 let productUploading = false;
+let productAiBusy = false;
+let productAiRun = 0;
+let productAiAbort = null;
 
 let inquirySaving = false;
 
@@ -265,6 +268,12 @@ function closeModal({ restore = true } = {}) {
   productDraft = null;
   productSaving = false;
   productUploading = false;
+  productAiBusy = false;
+  productAiRun += 1;
+  if (productAiAbort) {
+    try { productAiAbort.abort(); } catch { /* ignore */ }
+    productAiAbort = null;
+  }
   inquirySaving = false;
   document.body.classList.remove('has-modal');
   if (had && restore && modalReturnFocus && modalReturnFocus.getClientRects().length) {
@@ -1788,6 +1797,595 @@ function pv(product, key, fallback = '') {
   return value === null || value === undefined ? fallback : String(value);
 }
 
+// ---------------------------------------------------------------------------
+// Product description AI (BYOK: the key stays in this browser only) & discount
+// ---------------------------------------------------------------------------
+const AI_CONFIG_KEY = 'pharm_abdelaziz_ai_v1';
+const AI_TIMEOUT_MS = 45000;
+const AI_MAX_OUTPUT_TOKENS = 2048;
+const AI_PROVIDERS = {
+  gemini: {
+    model: 'gemini-2.5-flash',
+    baseUrl: '',
+    keyPlaceholder: 'AIza…',
+    keyUrl: 'https://aistudio.google.com/app/apikey',
+    keyLinkLabel: 'الحصول على مفتاح Gemini مجاني',
+  },
+  openai: {
+    model: 'gpt-4o-mini',
+    baseUrl: 'https://api.openai.com/v1',
+    keyPlaceholder: 'sk-…',
+    keyUrl: '',
+    keyLinkLabel: '',
+  },
+};
+const AI_FIELD_LIMITS = {
+  short_desc_ar: 140,
+  short_desc_fr: 140,
+  description_ar: 900,
+  description_fr: 900,
+  usage_ar: 500,
+  usage_fr: 500,
+};
+const AI_FIELD_IDS = {
+  short_desc_ar: 'pfShortAr',
+  short_desc_fr: 'pfShortFr',
+  description_ar: 'pfDescAr',
+  description_fr: 'pfDescFr',
+  usage_ar: 'pfUsageAr',
+  usage_fr: 'pfUsageFr',
+};
+const AI_SYSTEM_PROMPT = [
+  'أنت مساعد محترف لكتابة بطاقات المنتجات لصيدلية عبد العزيز إبراهيم في غرداية، الجزائر.',
+  'تكتب بالعربية الفصحى المبسطة وبالفرنسية الطبيعية بأسلوب واضح ومهني وجذاب.',
+  'اعتمد فقط على المعلومات المقدمة عن المنتج، ولا تخترع مكونات أو تركيبة أو جرعات أو أمراضًا أو ادعاءات علاجية.',
+  'لا تشخّص ولا تصف علاجًا، ولا تعد بأي نتيجة طبية؛ وعند غياب معلومات الاستعمال اكتفِ بعبارة عامة مثل: يُستعمل حسب إرشادات الطبيب أو الصيدلي.',
+  'أعد كائن JSON صالحًا فقط، دون أي شرح أو تنسيق Markdown، بالمفاتيح التالية حصرًا: short_desc_ar, short_desc_fr, description_ar, description_fr, usage_ar, usage_fr.',
+  'short_desc_ar و short_desc_fr: جملة تسويقية واحدة قصيرة لكل لغة (140 حرفًا كحد أقصى).',
+  'description_ar و description_fr: فقرة من جملتين إلى أربع جمل لكل لغة (900 حرف كحد أقصى) تصف المنتج وفوائده المحتملة انطلاقًا من المعطيات المتاحة.',
+  'usage_ar و usage_fr: تعليمات استعمال عملية وموجزة لكل لغة (500 حرف كحد أقصى)، أو نصيحة عامة بمراجعة الطبيب أو الصيدلي.',
+  'لا تذكر السعر ولا الخصم ولا اسم المتجر.',
+].join(' ');
+const DISCOUNT_MAX = 95;
+
+function formatInputNumber(value, digits = 2) {
+  if (!Number.isFinite(value)) return '';
+  const factor = 10 ** digits;
+  return String(Math.round(value * factor) / factor);
+}
+
+function computeDiscountPct(price, oldPrice) {
+  if (!Number.isFinite(price) || !Number.isFinite(oldPrice)) return null;
+  if (price < 0 || oldPrice <= 0 || oldPrice <= price) return null;
+  return Math.round((1 - price / oldPrice) * 1000) / 10;
+}
+
+function discountFromPriceOld(price, oldPrice) {
+  const pct = computeDiscountPct(price, oldPrice);
+  return pct !== null && pct > 0 && pct < 100 ? formatInputNumber(pct, 1) : '';
+}
+
+function discountSummaryFor(price, oldPrice, discountRaw) {
+  const raw = String(discountRaw ?? '').trim().replace(',', '.');
+  const discount = raw === '' ? null : Number(raw);
+  if (discount !== null && (!Number.isFinite(discount) || discount < 0 || discount > DISCOUNT_MAX)) {
+    return { tone: 'error', text: `نسبة الخصم يجب أن تكون بين 1 و ${DISCOUNT_MAX}%، أو اتركوها فارغة لعدم تطبيق خصم.` };
+  }
+  if (price !== null && oldPrice !== null && oldPrice <= price) {
+    return { tone: 'error', text: 'السعر قبل التخفيض يجب أن يكون أكبر من السعر الحالي.' };
+  }
+  if (price !== null && oldPrice !== null && oldPrice > price && oldPrice > 0) {
+    const pct = formatInputNumber(computeDiscountPct(price, oldPrice), 1);
+    return { tone: 'ok', text: `الخصم المطبق: ${pct}% — يوفّر العميل ${formatDZD(oldPrice - price)} (بدل ${formatDZD(oldPrice)}).` };
+  }
+  if (discount !== null && discount > 0 && (price === null || price === 0)) {
+    return { tone: 'error', text: 'أدخلوا السعر الحالي أولًا (أكبر من 0) ليُحسب السعر قبل التخفيض من نسبة الخصم.' };
+  }
+  if (price === null) {
+    return { tone: '', text: 'أدخلوا السعر الحالي ثم نسبة الخصم ليُحسب السعر قبل التخفيض تلقائيًا.' };
+  }
+  return { tone: '', text: 'لا يوجد خصم مطبق. أدخلوا نسبة الخصم أو السعر قبل التخفيض.' };
+}
+
+function parsePriceField(id) {
+  const raw = String(el(id)?.value ?? '').trim().replace(',', '.');
+  if (raw === '') return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+function setFieldValue(id, value) {
+  const node = el(id);
+  if (node && node.value !== value) {
+    node.value = value;
+    node.classList.remove('is-invalid');
+  }
+}
+
+function updateDiscountSummary() {
+  const node = el('pfDiscountSummary');
+  if (!node) return;
+  const summary = discountSummaryFor(parsePriceField('pfPrice'), parsePriceField('pfOldPrice'), el('pfDiscount')?.value);
+  node.textContent = summary.text;
+  node.classList.toggle('is-ok', summary.tone === 'ok');
+  node.classList.toggle('is-error', summary.tone === 'error');
+}
+
+function handleDiscountInput(sourceId) {
+  const price = parsePriceField('pfPrice');
+  const oldPrice = parsePriceField('pfOldPrice');
+  const rawDiscount = String(el('pfDiscount')?.value ?? '').trim().replace(',', '.');
+  const discount = rawDiscount === '' ? null : Number(rawDiscount);
+  const discountValid = discount !== null && Number.isFinite(discount) && discount > 0 && discount <= DISCOUNT_MAX;
+
+  if (sourceId === 'pfDiscount') {
+    if (discount === null || discount === 0) {
+      setFieldValue('pfOldPrice', '');
+    } else if (discount !== null && Number.isFinite(discount) && (discount < 0 || discount > DISCOUNT_MAX)) {
+      // Keep the previous old price while the typed percentage is out of range.
+    } else if (discountValid) {
+      setFieldValue('pfOldPrice', price !== null && price > 0 ? formatInputNumber(price / (1 - discount / 100), 2) : '');
+    }
+  } else if (sourceId === 'pfOldPrice') {
+    if (oldPrice === null) {
+      setFieldValue('pfDiscount', '');
+    } else if (price !== null && price >= 0 && oldPrice > price) {
+      setFieldValue('pfDiscount', discountFromPriceOld(price, oldPrice));
+    } else {
+      setFieldValue('pfDiscount', '');
+    }
+  } else if (sourceId === 'pfPrice') {
+    if (price === null) {
+      setFieldValue('pfDiscount', '');
+    } else if (oldPrice !== null && oldPrice > price && price >= 0) {
+      setFieldValue('pfDiscount', discountFromPriceOld(price, oldPrice));
+    } else if (oldPrice !== null && oldPrice <= price) {
+      setFieldValue('pfDiscount', '');
+    } else if (discountValid && price > 0) {
+      setFieldValue('pfOldPrice', formatInputNumber(price / (1 - discount / 100), 2));
+    }
+  }
+  updateDiscountSummary();
+}
+
+function readAiConfig() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(AI_CONFIG_KEY) || 'null');
+    if (!parsed || typeof parsed !== 'object') return null;
+    const provider = parsed.provider === 'openai' ? 'openai' : 'gemini';
+    const apiKey = typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '';
+    if (!apiKey) return null;
+    const defaults = AI_PROVIDERS[provider];
+    const model = String(parsed.model || '').trim() || defaults.model;
+    const baseUrl = provider === 'openai'
+      ? (String(parsed.baseUrl || '').trim().replace(/\/+$/, '') || defaults.baseUrl)
+      : '';
+    return { provider, apiKey, model, baseUrl };
+  } catch {
+    return null;
+  }
+}
+
+function writeAiConfig(config) {
+  try {
+    if (!config) localStorage.removeItem(AI_CONFIG_KEY);
+    else localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(config));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function applyAiProviderUI() {
+  const provider = el('pfAiProvider')?.value === 'openai' ? 'openai' : 'gemini';
+  const defaults = AI_PROVIDERS[provider];
+  const saved = readAiConfig();
+  const hasSaved = Boolean(saved);
+  const baseField = el('pfAiBaseUrlField');
+  if (baseField) baseField.hidden = provider !== 'openai';
+  const keyInput = el('pfAiKey');
+  if (keyInput) {
+    keyInput.placeholder = hasSaved && saved.provider === provider ? '•••••••••••• (مفتاح محفوظ)' : defaults.keyPlaceholder;
+    keyInput.classList.remove('is-invalid');
+  }
+  const stateBadge = el('pfAiKeyState');
+  if (stateBadge) {
+    stateBadge.textContent = hasSaved ? 'المفتاح محفوظ في هذا المتصفح' : 'لم يُحفظ مفتاح بعد';
+    stateBadge.classList.toggle('is-saved', hasSaved);
+    stateBadge.classList.toggle('is-missing', !hasSaved);
+  }
+  const clearBtn = el('pfAiClearBtn');
+  if (clearBtn) clearBtn.disabled = !hasSaved;
+  const link = el('pfAiKeyLink');
+  if (link) {
+    link.hidden = !defaults.keyUrl;
+    if (defaults.keyUrl) link.href = defaults.keyUrl;
+    const label = link.querySelector('span');
+    if (label) label.textContent = defaults.keyLinkLabel;
+  }
+}
+
+function syncAiPanelFields() {
+  const provider = el('pfAiProvider');
+  if (!provider) return;
+  const saved = readAiConfig();
+  const activeProvider = saved?.provider || 'gemini';
+  const defaults = AI_PROVIDERS[activeProvider];
+  provider.value = activeProvider;
+  const modelInput = el('pfAiModel');
+  if (modelInput) {
+    modelInput.value = saved?.model || defaults.model;
+    modelInput.classList.remove('is-invalid');
+  }
+  const baseInput = el('pfAiBaseUrl');
+  if (baseInput) {
+    baseInput.value = saved?.baseUrl || AI_PROVIDERS.openai.baseUrl;
+    baseInput.classList.remove('is-invalid');
+  }
+  const keyInput = el('pfAiKey');
+  if (keyInput) {
+    keyInput.value = '';
+    keyInput.classList.remove('is-invalid');
+  }
+  applyAiProviderUI();
+}
+
+function setAiPanelOpen(open) {
+  const panel = el('pfAiPanel');
+  const btn = el('pfAiSettingsBtn');
+  if (!panel || !btn) return;
+  panel.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function toggleAiPanel() {
+  const panel = el('pfAiPanel');
+  if (!panel) return;
+  const willOpen = panel.hidden;
+  setAiPanelOpen(willOpen);
+  if (willOpen) {
+    const keyInput = el('pfAiKey');
+    if (keyInput && !readAiConfig()) keyInput.focus();
+  }
+}
+
+function onAiProviderChange() {
+  const provider = el('pfAiProvider')?.value === 'openai' ? 'openai' : 'gemini';
+  const defaults = AI_PROVIDERS[provider];
+  const saved = readAiConfig();
+  const modelInput = el('pfAiModel');
+  const baseInput = el('pfAiBaseUrl');
+  if (modelInput) modelInput.value = saved && saved.provider === provider ? saved.model : defaults.model;
+  if (baseInput) baseInput.value = saved && saved.provider === provider ? saved.baseUrl : (defaults.baseUrl || '');
+  const keyInput = el('pfAiKey');
+  if (keyInput) keyInput.value = '';
+  applyAiProviderUI();
+  setAiStatus('');
+}
+
+function setAiStatus(text, tone = '') {
+  const node = el('pfAiStatus');
+  if (!node) return;
+  node.textContent = text || '';
+  node.hidden = !text;
+  node.classList.toggle('is-error', tone === 'error');
+  node.classList.toggle('is-ok', tone === 'ok');
+  node.classList.toggle('is-info', tone === 'info');
+}
+
+function readAiFormDraft() {
+  const provider = el('pfAiProvider')?.value === 'openai' ? 'openai' : 'gemini';
+  const defaults = AI_PROVIDERS[provider];
+  return {
+    provider,
+    model: String(el('pfAiModel')?.value || '').trim() || defaults.model,
+    baseUrl: provider === 'openai'
+      ? (String(el('pfAiBaseUrl')?.value || '').trim().replace(/\/+$/, '') || defaults.baseUrl)
+      : '',
+    typedKey: String(el('pfAiKey')?.value || '').trim(),
+  };
+}
+
+function saveAiConfigFromPanel() {
+  if (!el('pfAiPanel')) return false;
+  const draft = readAiFormDraft();
+  const defaults = AI_PROVIDERS[draft.provider];
+  const keyInput = el('pfAiKey');
+  const existing = readAiConfig();
+  const previousKey = existing && existing.provider === draft.provider ? existing.apiKey : '';
+
+  for (const node of $$('#pfAiPanel .is-invalid')) node.classList.remove('is-invalid');
+  if (draft.model.length > 80 || /\s/.test(draft.model)) {
+    el('pfAiModel')?.classList.add('is-invalid');
+    setAiStatus('اسم النموذج غير صالح: اكتبوه دون فراغات (مثال: gemini-2.5-flash).', 'error');
+    el('pfAiModel')?.focus();
+    return false;
+  }
+  if (draft.provider === 'openai' && !/^https:\/\/[^\s]+$/i.test(draft.baseUrl)) {
+    el('pfAiBaseUrl')?.classList.add('is-invalid');
+    setAiStatus('عنوان الخدمة (Base URL) يجب أن يكون رابطًا يبدأ بـ https://', 'error');
+    el('pfAiBaseUrl')?.focus();
+    return false;
+  }
+  const apiKey = draft.typedKey || previousKey;
+  if (!apiKey) {
+    keyInput?.classList.add('is-invalid');
+    setAiStatus('أدخلوا مفتاح API أولًا ثم اضغطوا «حفظ الإعداد».', 'error');
+    keyInput?.focus();
+    return false;
+  }
+  if (apiKey.length < 10 || /\s/.test(apiKey)) {
+    keyInput?.classList.add('is-invalid');
+    setAiStatus('مفتاح API يبدو غير صالح: يجب أن يتكون من 10 أحرف على الأقل دون فراغات.', 'error');
+    keyInput?.focus();
+    return false;
+  }
+  if (!writeAiConfig({ provider: draft.provider, apiKey, model: draft.model, baseUrl: draft.baseUrl })) {
+    setAiStatus('تعذّر حفظ الإعداد في متصفح هذا الجهاز (قد يكون التخزين المحلي معطّلًا).', 'error');
+    return false;
+  }
+  syncAiPanelFields();
+  setAiStatus('تم حفظ إعداد الذكاء الاصطناعي في متصفح هذا الجهاز. يمكنكم الآن توليد الوصف.', 'ok');
+  showToast('تم حفظ إعداد الذكاء الاصطناعي', 'success', 'check-circle');
+  return true;
+}
+
+function clearAiConfigFromPanel() {
+  if (!readAiConfig()) {
+    setAiStatus('لا يوجد مفتاح محفوظ لحذفه.', 'info');
+    return;
+  }
+  writeAiConfig(null);
+  syncAiPanelFields();
+  setAiStatus('تم حذف المفتاح من متصفح هذا الجهاز.', 'ok');
+  showToast('تم حذف مفتاح الذكاء الاصطناعي', 'success', 'trash');
+}
+
+function collectProductAiInput() {
+  const cat = categoryOf(String(el('pfCategory')?.value || ''));
+  const value = (id) => String(el(id)?.value || '').trim();
+  return {
+    name_ar: value('pfNameAr'),
+    name_fr: value('pfNameFr'),
+    category_ar: cat?.name_ar || '',
+    category_fr: cat?.name_fr || '',
+    brand: value('pfBrand'),
+    size: value('pfSize'),
+    tags: value('pfTags'),
+    short_desc_ar: value('pfShortAr'),
+    short_desc_fr: value('pfShortFr'),
+    description_ar: value('pfDescAr'),
+    description_fr: value('pfDescFr'),
+    usage_ar: value('pfUsageAr'),
+    usage_fr: value('pfUsageFr'),
+  };
+}
+
+function buildAiUserPrompt(info) {
+  const lines = [
+    'معلومات المنتج:',
+    `- الاسم بالعربية: ${info.name_ar || '—'}`,
+    `- الاسم بالفرنسية: ${info.name_fr || '—'}`,
+    `- الفئة: ${[info.category_ar, info.category_fr].filter(Boolean).join(' / ') || '—'}`,
+    `- الماركة: ${info.brand || '—'}`,
+    `- الحجم / الوزن: ${info.size || '—'}`,
+    `- كلمات مفتاحية: ${info.tags || '—'}`,
+  ];
+  const existingAr = [
+    info.short_desc_ar && `وصف قصير: ${info.short_desc_ar}`,
+    info.description_ar && `وصف كامل: ${info.description_ar}`,
+    info.usage_ar && `طريقة استعمال: ${info.usage_ar}`,
+  ].filter(Boolean);
+  if (existingAr.length) {
+    lines.push('', 'نصوص عربية حالية (حسّنها أو أكملها مع الحفاظ على المعنى):', ...existingAr.map((line) => `- ${line}`));
+  }
+  const existingFr = [
+    info.short_desc_fr && `Description courte : ${info.short_desc_fr}`,
+    info.description_fr && `Description complète : ${info.description_fr}`,
+    info.usage_fr && `Mode d’emploi : ${info.usage_fr}`,
+  ].filter(Boolean);
+  if (existingFr.length) {
+    lines.push('', 'Textes français actuels (améliore-les ou complète-les en gardant le sens) :', ...existingFr.map((line) => `- ${line}`));
+  }
+  lines.push('', 'أعد الآن كائن JSON فقط يحتوي على: short_desc_ar, short_desc_fr, description_ar, description_fr, usage_ar, usage_fr.');
+  return lines.join('\n');
+}
+
+function createAiError(message) {
+  const err = new Error(message);
+  err.aiMessage = message;
+  return err;
+}
+
+function describeAiHttpError(status, detail) {
+  const raw = String(detail || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  if (status === 401 || status === 403) return 'مفتاح API غير صالح أو غير مصرّح له باستخدام خدمة الذكاء الاصطناعي. تحققوا من المفتاح في «إعداد».';
+  if (status === 429) return 'تم تجاوز حدّ الاستخدام أو الحصة المتاحة لدى مزوّد الذكاء الاصطناعي. حاولوا بعد قليل.';
+  if (status === 404) return 'النموذج المحدد غير متوفر لدى مزوّد الذكاء الاصطناعي. تحققوا من اسم النموذج في «إعداد».';
+  if (status >= 500) return 'خدمة الذكاء الاصطناعي غير متاحة حاليًا. حاولوا بعد قليل.';
+  const base = status === 400
+    ? 'رفض مزوّد الذكاء الاصطناعي الطلب. تحققوا من المفتاح واسم النموذج في «إعداد».'
+    : `تعذّر إكمال طلب الذكاء الاصطناعي (HTTP ${status}).`;
+  return raw ? `${base} (${raw})` : base;
+}
+
+async function callGeminiAi(config, system, user, signal) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model)}:generateContent`;
+  const generationConfig = { temperature: 0.65, maxOutputTokens: AI_MAX_OUTPUT_TOKENS, responseMimeType: 'application/json' };
+  if (/flash/i.test(config.model)) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig,
+    }),
+    signal,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw createAiError(describeAiHttpError(res.status, data?.error?.message));
+  const text = (data?.candidates?.[0]?.content?.parts || []).map((part) => (typeof part?.text === 'string' ? part.text : '')).join('');
+  if (!text.trim()) {
+    if (data?.promptFeedback?.blockReason) throw createAiError('رفض مزوّد الذكاء الاصطناعي توليد وصف لهذا المنتج. عدّلوا الاسم أو المعلومات وحاولوا مجددًا.');
+    throw createAiError('لم تُرجع خدمة الذكاء الاصطناعي أي نص. حاولوا مرة أخرى.');
+  }
+  return text;
+}
+
+async function callOpenAiCompatibleAi(config, system, user, signal) {
+  const url = `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
+    body: JSON.stringify({
+      model: config.model,
+      temperature: 0.65,
+      max_tokens: 1600,
+      response_format: { type: 'json_object' },
+      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+    }),
+    signal,
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw createAiError(describeAiHttpError(res.status, data?.error?.message));
+  const content = data?.choices?.[0]?.message?.content;
+  const text = Array.isArray(content)
+    ? content.map((part) => (typeof part === 'string' ? part : part?.text || '')).join('')
+    : String(content || '');
+  if (!text.trim()) throw createAiError('لم تُرجع خدمة الذكاء الاصطناعي أي نص. حاولوا مرة أخرى.');
+  return text;
+}
+
+function parseAiJson(raw) {
+  let text = String(raw || '').trim();
+  if (!text) return null;
+  text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  const candidates = [text];
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start >= 0 && end > start) candidates.push(text.slice(start, end + 1));
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+    } catch { /* try next shape */ }
+  }
+  return null;
+}
+
+function normalizeAiDescription(parsed) {
+  const out = {};
+  if (!parsed || typeof parsed !== 'object') return out;
+  for (const [key, max] of Object.entries(AI_FIELD_LIMITS)) {
+    const raw = parsed[key];
+    if (typeof raw !== 'string') continue;
+    let value = raw.replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+    if (!value) continue;
+    if (value.length > max) {
+      const cut = value.slice(0, max);
+      const lastSpace = cut.lastIndexOf(' ');
+      value = (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trim();
+    }
+    if (value) out[key] = value;
+  }
+  if (Array.isArray(parsed.tags)) {
+    const tags = parsed.tags.map((tag) => String(tag ?? '').trim()).filter(Boolean).slice(0, 8);
+    if (tags.length) out.tags = tags.join('، ').slice(0, 160);
+  }
+  return out;
+}
+
+function applyAiDescription(result) {
+  const filled = [];
+  for (const [key, id] of Object.entries(AI_FIELD_IDS)) {
+    if (!result[key]) continue;
+    const node = el(id);
+    if (!node) continue;
+    node.value = result[key];
+    node.classList.remove('is-invalid');
+    node.classList.remove('is-ai-filled');
+    void node.offsetWidth;
+    node.classList.add('is-ai-filled');
+    filled.push(key);
+  }
+  if (result.tags) {
+    const tagsNode = el('pfTags');
+    if (tagsNode && !tagsNode.value.trim()) {
+      tagsNode.value = result.tags;
+      tagsNode.classList.add('is-ai-filled');
+    }
+  }
+  return filled;
+}
+
+async function handleAiGenerate() {
+  if (!productDraft || productAiBusy || !el('productForm')) return;
+  const info = collectProductAiInput();
+  if (info.name_ar.length < 2 && info.name_fr.length < 2) {
+    setAiStatus('أدخلوا اسم المنتج أولًا (بالعربية أو الفرنسية) ثم اضغطوا «توليد الوصف بالذكاء الاصطناعي».', 'error');
+    el(info.name_ar.length < 2 ? 'pfNameAr' : 'pfNameFr')?.focus();
+    return;
+  }
+  const keyInput = el('pfAiKey');
+  const panel = el('pfAiPanel');
+  const saved = readAiConfig();
+  if (panel && !panel.hidden) {
+    const draft = readAiFormDraft();
+    const dirty = Boolean(draft.typedKey)
+      || !saved
+      || draft.provider !== saved.provider
+      || draft.model !== saved.model
+      || draft.baseUrl !== saved.baseUrl;
+    if (dirty && !saveAiConfigFromPanel()) return;
+  }
+  const config = readAiConfig();
+  if (!config) {
+    setAiPanelOpen(true);
+    setAiStatus('لتوليد الوصف بالذكاء الاصطناعي، أدخلوا مفتاح API في «إعداد الذكاء الاصطناعي» ثم اضغطوا «حفظ الإعداد».', 'error');
+    keyInput?.focus();
+    return;
+  }
+  const runId = ++productAiRun;
+  productAiBusy = true;
+  const btn = el('pfAiGenerate');
+  setButtonBusy(btn, true, 'جارٍ توليد الوصف…');
+  setAiStatus('جارٍ توليد الوصف والاستعمال بالذكاء الاصطناعي…', 'info');
+  const controller = new AbortController();
+  productAiAbort = controller;
+  const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+  try {
+    const userPrompt = buildAiUserPrompt(info);
+    const raw = config.provider === 'openai'
+      ? await callOpenAiCompatibleAi(config, AI_SYSTEM_PROMPT, userPrompt, controller.signal)
+      : await callGeminiAi(config, AI_SYSTEM_PROMPT, userPrompt, controller.signal);
+    if (runId !== productAiRun || !el('productForm')) return;
+    const parsed = parseAiJson(raw);
+    if (!parsed) throw createAiError('تعذّر قراءة رد خدمة الذكاء الاصطناعي. أعيدوا المحاولة.');
+    const fields = normalizeAiDescription(parsed);
+    const filled = applyAiDescription(fields);
+    if (!filled.length) throw createAiError('لم تُرجع خدمة الذكاء الاصطناعي نصوصًا صالحة. حاولوا مرة أخرى.');
+    const saveLabel = productDraft?.id ? 'حفظ التعديلات' : 'إضافة المنتج';
+    setAiStatus(`تم توليد الوصف والاستعمال. راجعوا النصوص ثم اضغطوا «${saveLabel}».`, 'ok');
+  } catch (err) {
+    if (runId !== productAiRun || !el('productForm')) return;
+    console.warn('[admin] AI description failed', err?.aiMessage || err?.name || 'error');
+    const message = err?.aiMessage
+      ? err.aiMessage
+      : err?.name === 'AbortError'
+        ? 'انتهت مهلة الاتصال بخدمة الذكاء الاصطناعي. حاولوا مرة أخرى.'
+        : 'تعذّر الاتصال بخدمة الذكاء الاصطناعي. تحققوا من اتصال الإنترنت ثم حاولوا مجددًا.';
+    setAiStatus(message, 'error');
+  } finally {
+    clearTimeout(timer);
+    if (productAiAbort === controller) productAiAbort = null;
+    if (runId === productAiRun) {
+      productAiBusy = false;
+      if (btn && btn.isConnected) setButtonBusy(btn, false, 'توليد الوصف بالذكاء الاصطناعي');
+    }
+  }
+}
+
 function productModalHtml(product) {
   const isEdit = Boolean(product);
   const tags = Array.isArray(product?.tags) ? product.tags.join('، ') : '';
@@ -1795,6 +2393,12 @@ function productModalHtml(product) {
   const defaultImgNote = isDemo && isEdit && String(product.image_url || '').startsWith('data:')
     ? 'الصورة الحالية مرفوعة محليًا (وضع تجريبي).'
     : 'صورة SVG أو JPG/PNG/WEBP بحجم أقصى 5 ميغابايت؛ تُضغط الصور تلقائيًا.';
+  const rawPrice = product && product.price !== null && product.price !== undefined && product.price !== '' ? Number(product.price) : NaN;
+  const rawOldPrice = product && product.old_price !== null && product.old_price !== undefined && product.old_price !== '' ? Number(product.old_price) : NaN;
+  const initPrice = Number.isFinite(rawPrice) ? rawPrice : null;
+  const initOldPrice = Number.isFinite(rawOldPrice) ? rawOldPrice : null;
+  const initDiscount = discountFromPriceOld(initPrice ?? NaN, initOldPrice ?? NaN);
+  const initDiscountSummary = discountSummaryFor(initPrice, initOldPrice, initDiscount);
 
   const catOptions = state.categories.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === catId ? ' selected' : ''}>${escapeHtml(c.name_ar)}</option>`).join('');
 
@@ -1838,18 +2442,25 @@ function productModalHtml(product) {
 
       <div class="form-section">
         <div class="form-section-title"><span class="fs-ic">${icon('banknote', 15)}</span><span>السعر والمخزون</span><small>الأسعار بالدينار الجزائري (د.ج)</small></div>
-        <div class="form-grid is-3">
+        <div class="form-grid">
           <div class="field">
             <label for="pfPrice">السعر الحالي <span class="req" aria-hidden="true">*</span></label>
             <div class="input-suffix">
-              <input id="pfPrice" name="pfPrice" class="input" type="number" inputmode="decimal" min="0" step="1" required placeholder="0" value="${escapeHtml(pv(product, 'price'))}">
+              <input id="pfPrice" name="pfPrice" class="input" type="number" inputmode="decimal" min="0" step="0.01" required placeholder="0" value="${escapeHtml(pv(product, 'price'))}">
               <span>د.ج</span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="pfDiscount">الخصم <span class="opt">اختياري</span></label>
+            <div class="input-suffix">
+              <input id="pfDiscount" name="pfDiscount" class="input" type="number" inputmode="decimal" min="0" max="${DISCOUNT_MAX}" step="0.1" placeholder="0" value="${escapeHtml(initDiscount)}" aria-describedby="pfDiscountSummary">
+              <span>%</span>
             </div>
           </div>
           <div class="field">
             <label for="pfOldPrice">السعر قبل التخفيض <span class="opt">اختياري</span></label>
             <div class="input-suffix">
-              <input id="pfOldPrice" name="pfOldPrice" class="input" type="number" inputmode="decimal" min="0" step="1" placeholder="—" value="${escapeHtml(pv(product, 'old_price'))}">
+              <input id="pfOldPrice" name="pfOldPrice" class="input" type="number" inputmode="decimal" min="0" step="0.01" placeholder="—" value="${escapeHtml(pv(product, 'old_price'))}" aria-describedby="pfDiscountSummary">
               <span>د.ج</span>
             </div>
           </div>
@@ -1861,10 +2472,56 @@ function productModalHtml(product) {
             </div>
           </div>
         </div>
+        <p class="discount-summary${initDiscountSummary.tone ? ` is-${initDiscountSummary.tone}` : ''}" id="pfDiscountSummary" aria-live="polite">${escapeHtml(initDiscountSummary.text)}</p>
       </div>
 
-      <div class="form-section">
-        <div class="form-section-title"><span class="fs-ic">${icon('file-text', 15)}</span><span>الوصف والاستعمال</span><small>يظهر في بطاقة المنتج ونافذة التفاصيل</small></div>
+      <div class="form-section" id="pfDescriptionSection">
+        <div class="form-section-title product-desc-head">
+          <span class="fs-ic">${icon('file-text', 15)}</span>
+          <div class="fs-title-text">
+            <span>الوصف والاستعمال</span>
+            <small>يظهر في بطاقة المنتج ونافذة التفاصيل</small>
+          </div>
+          <span class="fs-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="pfAiSettingsBtn" data-action="product-ai-settings" aria-expanded="false" aria-controls="pfAiPanel" title="إعداد الذكاء الاصطناعي">${icon('settings', 15)}<span>إعداد AI</span></button>
+            <button type="button" class="btn btn-outline btn-sm pf-ai-generate" id="pfAiGenerate" data-action="product-ai-generate" title="توليد الوصف وطريقة الاستعمال تلقائيًا من معلومات المنتج">${icon('sparkles', 15)}<span class="btn-label">توليد الوصف بالذكاء الاصطناعي</span><span class="spinner" hidden aria-hidden="true"></span></button>
+          </span>
+        </div>
+        <div class="ai-panel" id="pfAiPanel" hidden>
+          <div class="ai-panel-head">
+            <strong>${icon('sparkles', 16)}<span>إعداد الذكاء الاصطناعي</span></strong>
+            <span class="ai-state is-missing" id="pfAiKeyState">لم يُحفظ مفتاح بعد</span>
+          </div>
+          <p class="ai-panel-note">يُرسل اسم المنتج وبياناته إلى مزوّد الذكاء الاصطناعي الذي تختارونه لتوليد الوصف والاستعمال بالعربية والفرنسية. يُحفظ المفتاح في متصفح هذا الجهاز فقط، ولا يُرسل إلى موقع الصيدلية ولا يُكتب داخل ملفات الموقع.</p>
+          <div class="form-grid">
+            <div class="field">
+              <label for="pfAiProvider">المزوّد</label>
+              <select id="pfAiProvider" class="select">
+                <option value="gemini">Google Gemini (مفتاح مجاني)</option>
+                <option value="openai">OpenAI-compatible (متقدم)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pfAiModel">النموذج</label>
+              <input id="pfAiModel" class="input" type="text" dir="ltr" autocomplete="off" spellcheck="false" maxlength="80" placeholder="gemini-2.5-flash" value="${escapeHtml(AI_PROVIDERS.gemini.model)}">
+            </div>
+            <div class="field span-2" id="pfAiBaseUrlField" hidden>
+              <label for="pfAiBaseUrl">عنوان الخدمة (Base URL)</label>
+              <input id="pfAiBaseUrl" class="input" type="url" dir="ltr" autocomplete="off" spellcheck="false" maxlength="200" placeholder="https://api.openai.com/v1" value="${escapeHtml(AI_PROVIDERS.openai.baseUrl)}">
+            </div>
+            <div class="field span-2">
+              <label for="pfAiKey">مفتاح API</label>
+              <input id="pfAiKey" class="input" type="password" dir="ltr" autocomplete="off" spellcheck="false" maxlength="300" placeholder="${escapeHtml(AI_PROVIDERS.gemini.keyPlaceholder)}" aria-describedby="pfAiKeyHelp">
+            </div>
+          </div>
+          <div class="ai-panel-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="pfAiSaveBtn" data-action="product-ai-save">${icon('check', 15)}<span>حفظ الإعداد</span></button>
+            <button type="button" class="btn btn-ghost btn-sm" id="pfAiClearBtn" data-action="product-ai-clear" disabled>${icon('trash', 15)}<span>حذف المفتاح</span></button>
+            <a class="ai-key-link" id="pfAiKeyLink" href="${escapeHtml(AI_PROVIDERS.gemini.keyUrl)}" target="_blank" rel="noopener noreferrer">${icon('external-link', 13)}<span>الحصول على مفتاح Gemini مجاني</span></a>
+          </div>
+          <p class="ai-panel-note is-small" id="pfAiKeyHelp">مفتاح Gemini المجاني يُستخرج من Google AI Studio. لاستعمال خدمة متوافقة مع OpenAI (مثل OpenRouter أو Groq) اختاروا المزوّد الثاني وأدخلوا عنوان الخدمة واسم النموذج.</p>
+        </div>
+        <p class="ai-status" id="pfAiStatus" role="status" aria-live="polite" hidden></p>
         <div class="form-grid">
           <div class="field">
             <label for="pfShortAr">وصف قصير بالعربية <span class="opt">اختياري</span></label>
@@ -1972,7 +2629,15 @@ function openProductModal(id = null) {
   };
   productSaving = false;
   productUploading = false;
+  productAiBusy = false;
+  productAiRun += 1;
+  if (productAiAbort) {
+    try { productAiAbort.abort(); } catch { /* ignore */ }
+    productAiAbort = null;
+  }
   openModal(productModalHtml(product), { type: 'product', id: product?.id || null, focus: '#pfNameAr' });
+  syncAiPanelFields();
+  updateDiscountSummary();
 }
 
 async function handleProductImageFile(file) {
@@ -2091,6 +2756,15 @@ function validateProduct(p) {
   if (p.old_price !== null && (!Number.isFinite(p.old_price) || (Number.isFinite(p.price) && p.old_price <= p.price))) {
     errors.push({ fields: ['pfOldPrice'], message: 'السعر القديم يجب أن يكون أكبر من السعر الحالي، أو اتركوه فارغًا.' });
   }
+  const discountRaw = String(el('pfDiscount')?.value ?? '').trim().replace(',', '.');
+  if (discountRaw !== '') {
+    const discount = Number(discountRaw);
+    if (!Number.isFinite(discount) || discount < 0 || discount > DISCOUNT_MAX) {
+      errors.push({ fields: ['pfDiscount'], message: `نسبة الخصم يجب أن تكون بين 1 و ${DISCOUNT_MAX}%، أو اتركوها فارغة لعدم تطبيق خصم.` });
+    } else if (discount > 0 && Number.isFinite(p.price) && p.price === 0 && (p.old_price === null || !Number.isFinite(p.old_price))) {
+      errors.push({ fields: ['pfDiscount', 'pfOldPrice'], message: 'لا يمكن حساب السعر قبل التخفيض من نسبة الخصم عندما يكون السعر الحالي 0 د.ج؛ أدخلوا السعر قبل التخفيض يدويًا أو امسحوا نسبة الخصم.' });
+    }
+  }
   if (!Number.isInteger(p.stock) || p.stock < 0 || p.stock > 99999) {
     errors.push({ fields: ['pfStock'], message: 'الكمية في المخزون يجب أن تكون عددًا صحيحًا (0 أو أكثر).' });
   }
@@ -2104,6 +2778,10 @@ async function handleProductSubmit(event) {
   if (productSaving || !productDraft) return;
   if (productUploading) {
     setProductFormError('يرجى الانتظار حتى ينتهي رفع الصورة ثم أعيدوا المحاولة.');
+    return;
+  }
+  if (productAiBusy) {
+    setProductFormError('يرجى الانتظار حتى ينتهي توليد الوصف بالذكاء الاصطناعي ثم أعيدوا المحاولة.');
     return;
   }
   clearProductErrors();
@@ -3053,6 +3731,18 @@ function handleDocumentClick(event) {
     case 'product-image-reset':
       resetProductImage();
       break;
+    case 'product-ai-generate':
+      handleAiGenerate();
+      break;
+    case 'product-ai-settings':
+      toggleAiPanel();
+      break;
+    case 'product-ai-save':
+      saveAiConfigFromPanel();
+      break;
+    case 'product-ai-clear':
+      clearAiConfigFromPanel();
+      break;
     case 'open-inquiry':
       openInquiryModal(id);
       break;
@@ -3140,6 +3830,10 @@ function handleDocumentChange(event) {
     handleProductImageUrlInput(target.value);
     return;
   }
+  if (target.id === 'pfAiProvider') {
+    onAiProviderChange();
+    return;
+  }
   if (target.id === 'productCatFilter') {
     ui.products.category = target.value || 'all';
     if (state.authorized) renderProducts();
@@ -3179,16 +3873,25 @@ function handleDocumentInput(event) {
     return;
   }
   if (target.closest('#productForm')) {
+    if (target.id === 'pfPrice' || target.id === 'pfOldPrice' || target.id === 'pfDiscount') {
+      handleDiscountInput(target.id);
+    }
     target.classList.remove('is-invalid');
   }
 }
 
 function handleDocumentKeydown(event) {
+  const target = event.target;
+  if (event.key === 'Enter' && target instanceof HTMLElement && target.matches('#pfAiPanel input')) {
+    event.preventDefault();
+    saveAiConfigFromPanel();
+    return;
+  }
   if (event.key !== 'Escape' && event.key !== 'Esc') return;
 
   const modalOpen = Boolean(el('adminModalRoot')?.firstElementChild);
   if (modalOpen) {
-    if (confirmBusy || productSaving) return;
+    if (confirmBusy || productSaving || productAiBusy) return;
     event.preventDefault();
     closeModal();
     return;
