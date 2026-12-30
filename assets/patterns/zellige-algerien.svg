@@ -1,29 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
-  <!-- Zellige algérien : étoiles à huit branches (khatem) et croix à quatre branches,
-       mosaïque verte, menthe et ocre sur fond émeraude profond. Motif sans couture (160 × 160). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <!-- Zellige algérien – réseau de rubans entrelacés : étoiles à huit branches (khatem) et octogones,
+       rubans de céramique vert émeraude sur fond vert profond. Motif sans couture (100 × 100).
+       Palette de l'application : #062F2D (teal-950), #0F766E (teal-700), #14B8A6 (teal-500),
+       #99F6E4 (teal-200), #F59E0B (amber-500). -->
   <defs>
-    <g id="zellige-star-a">
-      <path d="M40 .5 79.5 40 40 79.5 .5 40Z" fill="#E6F4EA"/>
-      <rect x="12.07" y="12.07" width="55.86" height="55.86" fill="#15927C"/>
+    <g id="zellige-ribbons" fill="none">
+      <path d="M29.29 0H70.71L100 29.29V70.71L70.71 100H29.29L0 70.71V29.29Z"/>
+      <path d="M50 18 82 50 50 82 18 50Z"/>
+      <path d="M27.37 27.37H72.63V72.63H27.37Z"/>
+      <circle cx="50" cy="50" r="4.2"/>
     </g>
-    <g id="zellige-star-b">
-      <path d="M40 .5 79.5 40 40 79.5 .5 40Z" fill="#D2ECE0"/>
-      <rect x="12.07" y="12.07" width="55.86" height="55.86" fill="#0D7264"/>
-    </g>
-    <path id="zellige-cross" d="M0-26 7.2-7.2 26 0 7.2 7.2 0 26-7.2 7.2-26 0-7.2-7.2Z" fill="#E0B357"/>
   </defs>
-  <rect width="160" height="160" fill="#0A3E35"/>
-  <use href="#zellige-star-a"/>
-  <use href="#zellige-star-b" transform="translate(80 0)"/>
-  <use href="#zellige-star-b" transform="translate(0 80)"/>
-  <use href="#zellige-star-a" transform="translate(80 80)"/>
-  <use href="#zellige-cross"/>
-  <use href="#zellige-cross" transform="translate(80 0)"/>
-  <use href="#zellige-cross" transform="translate(160 0)"/>
-  <use href="#zellige-cross" transform="translate(0 80)"/>
-  <use href="#zellige-cross" transform="translate(80 80)"/>
-  <use href="#zellige-cross" transform="translate(160 80)"/>
-  <use href="#zellige-cross" transform="translate(0 160)"/>
-  <use href="#zellige-cross" transform="translate(80 160)"/>
-  <use href="#zellige-cross" transform="translate(160 160)"/>
+  <rect width="100" height="100" fill="#062F2D"/>
+  <use href="#zellige-ribbons" stroke="#021716" stroke-width="9.5" stroke-linejoin="round" opacity=".62" transform="translate(1.3 1.7)"/>
+  <use href="#zellige-ribbons" stroke="#0F766E" stroke-width="7.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <use href="#zellige-ribbons" stroke="#14B8A6" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <use href="#zellige-ribbons" stroke="#99F6E4" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" opacity=".75" transform="translate(-.55 -.55)"/>
+  <circle cx="50" cy="50" r="2.1" fill="#F59E0B"/>
 </svg>

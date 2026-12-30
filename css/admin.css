@@ -35,10 +35,11 @@ body.has-modal { overflow: hidden; }
   position: relative; min-height: 100dvh; display: grid; place-items: center;
   padding: 28px 20px; overflow: hidden;
 }
-/* الهوامش الخضراء حول البطاقة: خلفية من الزليج الجزائري (نجوم ثمانية + صلبان) */
+/* الهوامش الخضراء حول البطاقة: خلفية زليج جزائري (شبكة زخرفية متشابكة: نجوم ثمانية «خاتم» وثمانيات
+   بخطوط شريطية متدرجة من الأخضر/النعناعي مع لمسة عنبرية في المركز) */
 .login-bg {
   position: absolute; inset: 0; z-index: 0;
-  background-color: #0A3E35;
+  background-color: #062F2D;
   background-image:
     linear-gradient(180deg, rgba(4, 30, 26, .30) 0%, rgba(4, 30, 26, 0) 22%, rgba(4, 30, 26, 0) 70%, rgba(4, 30, 26, .36) 100%),
     url('../assets/patterns/zellige-algerien.svg');
