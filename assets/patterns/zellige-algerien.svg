@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+  <!-- Zellige algérien : étoiles à huit branches (khatem) et croix à quatre branches,
+       mosaïque verte, menthe et ocre sur fond émeraude profond. Motif sans couture (160 × 160). -->
+  <defs>
+    <g id="zellige-star-a">
+      <path d="M40 .5 79.5 40 40 79.5 .5 40Z" fill="#E6F4EA"/>
+      <rect x="12.07" y="12.07" width="55.86" height="55.86" fill="#15927C"/>
+    </g>
+    <g id="zellige-star-b">
+      <path d="M40 .5 79.5 40 40 79.5 .5 40Z" fill="#D2ECE0"/>
+      <rect x="12.07" y="12.07" width="55.86" height="55.86" fill="#0D7264"/>
+    </g>
+    <path id="zellige-cross" d="M0-26 7.2-7.2 26 0 7.2 7.2 0 26-7.2 7.2-26 0-7.2-7.2Z" fill="#E0B357"/>
+  </defs>
+  <rect width="160" height="160" fill="#0A3E35"/>
+  <use href="#zellige-star-a"/>
+  <use href="#zellige-star-b" transform="translate(80 0)"/>
+  <use href="#zellige-star-b" transform="translate(0 80)"/>
+  <use href="#zellige-star-a" transform="translate(80 80)"/>
+  <use href="#zellige-cross"/>
+  <use href="#zellige-cross" transform="translate(80 0)"/>
+  <use href="#zellige-cross" transform="translate(160 0)"/>
+  <use href="#zellige-cross" transform="translate(0 80)"/>
+  <use href="#zellige-cross" transform="translate(80 80)"/>
+  <use href="#zellige-cross" transform="translate(160 80)"/>
+  <use href="#zellige-cross" transform="translate(0 160)"/>
+  <use href="#zellige-cross" transform="translate(80 160)"/>
+  <use href="#zellige-cross" transform="translate(160 160)"/>
+</svg>

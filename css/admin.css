@@ -35,18 +35,20 @@ body.has-modal { overflow: hidden; }
   position: relative; min-height: 100dvh; display: grid; place-items: center;
   padding: 28px 20px; overflow: hidden;
 }
+/* الهوامش الخضراء حول البطاقة: خلفية من الزليج الجزائري (نجوم ثمانية + صلبان) */
 .login-bg {
   position: absolute; inset: 0; z-index: 0;
-  background:
-    radial-gradient(720px 420px at 88% 8%, rgba(20, 184, 166, .22), transparent 62%),
-    radial-gradient(640px 380px at 6% 92%, rgba(217, 119, 6, .13), transparent 60%),
-    linear-gradient(160deg, #EEF8F6 0%, #F8FAFC 48%, #F4F1E9 100%);
+  background-color: #0A3E35;
+  background-image:
+    linear-gradient(180deg, rgba(4, 30, 26, .30) 0%, rgba(4, 30, 26, 0) 22%, rgba(4, 30, 26, 0) 70%, rgba(4, 30, 26, .36) 100%),
+    url('../assets/patterns/zellige-algerien.svg');
+  background-repeat: no-repeat, repeat;
+  background-position: center, center;
+  background-size: auto, 208px 208px;
 }
 .login-bg::after {
-  content: ''; position: absolute; inset: 0; opacity: .5;
-  background-image: url('../assets/patterns/mzab-light.svg'); background-size: 170px;
-  -webkit-mask-image: radial-gradient(70% 70% at 50% 50%, #000, transparent);
-  mask-image: radial-gradient(70% 70% at 50% 50%, #000, transparent);
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 78% 82% at 50% 50%, rgba(6, 46, 40, 0) 42%, rgba(4, 30, 26, .44) 100%);
 }
 .login-card {
   position: relative; z-index: 1; width: min(100%, 1060px);
