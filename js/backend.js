@@ -345,7 +345,7 @@ const demoBackend = {
   async sendEmailOtp() { throw fail('NOT_DEMO'); },
   async verifyEmailOtp() { throw fail('NOT_DEMO'); },
   async resetPasswordForEmail() { throw fail('NOT_DEMO'); },
-  async recoverSessionFromUrl() { return { active: false, error: null }; },
+  async recoverSessionFromUrl() { return { active: false, kind: null, session: null, error: null }; },
   async updatePassword() { throw fail('NOT_DEMO'); },
 
   async getOrders() {
@@ -630,10 +630,12 @@ const supabaseBackend = {
 
   // Passwordless admin sign-in: emails a 6-digit OTP to the existing admin address
   // (never creates a new user; the email template must include {{ .Token }}).
-  async sendEmailOtp(email) {
+  async sendEmailOtp(email, redirectTo) {
+    const options = { shouldCreateUser: false };
+    if (redirectTo) options.emailRedirectTo = redirectTo;
     const { error } = await supabaseClient.auth.signInWithOtp({
       email: String(email || '').trim(),
-      options: { shouldCreateUser: false },
+      options,
     });
     if (error) throw supaError(error, 'OTP_SEND_FAILED');
     return true;
@@ -672,14 +674,16 @@ const supabaseBackend = {
     return true;
   },
 
-  // Handles the recovery link landing on login.html (#access_token…, ?code=… or ?token_hash=…),
-  // establishes the short-lived recovery session and strips the tokens from the URL.
+  // Handles an email-link landing on login.html:
+  //  - password recovery: #access_token…&type=recovery, ?code=…, ?token_hash=…&type=recovery
+  //  - passwordless magic link: #access_token…&type=magiclink, ?token_hash=…&type=magiclink
+  // Establishes the session and strips the one-time tokens from the URL.
   async recoverSessionFromUrl() {
-    if (typeof window === 'undefined') return { active: false, error: null };
+    if (typeof window === 'undefined') return { active: false, kind: null, session: null, error: null };
     const url = new URL(window.location.href);
     const hashParams = new URLSearchParams(String(url.hash || '').replace(/^#/, ''));
     const query = url.searchParams;
-    const stripRecoveryParams = () => {
+    const stripLinkParams = () => {
       const clean = new URL(url.href);
       clean.hash = '';
       ['code', 'token_hash', 'type', 'error', 'error_code', 'error_description'].forEach((k) => clean.searchParams.delete(k));
@@ -688,33 +692,34 @@ const supabaseBackend = {
     const errCode = hashParams.get('error_code') || query.get('error_code') || hashParams.get('error') || query.get('error');
     if (errCode) {
       const desc = hashParams.get('error_description') || query.get('error_description') || errCode;
-      if (hashParams.has('error') || hashParams.has('error_code') || query.has('error') || query.has('error_code') || query.has('error_description')) stripRecoveryParams();
+      if (hashParams.has('error') || hashParams.has('error_code') || query.has('error') || query.has('error_code') || query.has('error_description')) stripLinkParams();
       const err = new Error(desc);
       err.code = errCode;
-      return { active: false, error: err };
+      return { active: false, kind: null, session: null, error: err };
     }
     const type = hashParams.get('type') || query.get('type') || '';
     const accessToken = hashParams.get('access_token');
     const refreshToken = hashParams.get('refresh_token');
+    const failCode = type === 'magiclink' ? 'MAGICLINK_FAILED' : 'RECOVERY_FAILED';
     let res = null;
-    let isRecovery = false;
-    if (accessToken && refreshToken && type === 'recovery') {
-      isRecovery = true;
+    let kind = null;
+    if (accessToken && refreshToken && (type === 'recovery' || type === 'magiclink')) {
+      kind = type;
       res = await supabaseClient.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
     } else if (query.get('code')) {
-      isRecovery = true;
+      kind = 'recovery';
       res = await supabaseClient.auth.exchangeCodeForSession(query.get('code'));
-    } else if (query.get('token_hash') && type === 'recovery') {
-      isRecovery = true;
-      res = await supabaseClient.auth.verifyOtp({ type: 'recovery', token_hash: query.get('token_hash') });
+    } else if (query.get('token_hash') && (type === 'recovery' || type === 'magiclink')) {
+      kind = type;
+      res = await supabaseClient.auth.verifyOtp({ type, token_hash: query.get('token_hash') });
     }
-    if (!isRecovery) return { active: false, error: null };
-    stripRecoveryParams();
-    if (res?.error) throw supaError(res.error, 'RECOVERY_FAILED');
+    if (!kind) return { active: false, kind: null, session: null, error: null };
+    stripLinkParams();
+    if (res?.error) throw supaError(res.error, failCode);
     const session = res?.data?.session || null;
-    if (!session) return { active: false, error: fail('RECOVERY_FAILED') };
+    if (!session) return { active: false, kind, session: null, error: fail(failCode) };
     await syncRealtimeAuth(session);
-    return { active: true, error: null };
+    return { active: true, kind, session, error: null };
   },
 
   async updatePassword(password) {

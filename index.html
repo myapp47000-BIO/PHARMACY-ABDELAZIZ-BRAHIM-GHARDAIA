@@ -26,14 +26,15 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/store.css">
   <script>
-    // Defense in depth: if Supabase falls back to the Site URL for a password-recovery link,
-    // the tokens land on the home page. Forward them untouched to login.html, which handles
-    // #access_token…&type=recovery, ?code=…, ?token_hash=… and error params.
+    // Defense in depth: if Supabase falls back to the Site URL for an email link (password
+    // recovery or passwordless magic link), the tokens land on the home page. Forward them
+    // untouched to login.html, which handles #access_token…&type=recovery|magiclink, ?code=…,
+    // ?token_hash=… and error params.
     (function () {
       function forwardRecovery() {
         var h = location.hash || '';
         var s = location.search || '';
-        if (/(access_token=|type=recovery|error_code=|[#&]error=)/.test(h) || /([?&](code|token_hash|error_code)=|[?&]error=)/.test(s)) {
+        if (/(access_token=|type=(recovery|magiclink)|error_code=|[#&]error=)/.test(h) || /([?&](code|token_hash|error_code)=|[?&]error=)/.test(s)) {
           location.replace('login.html' + s + h);
           return true;
         }

@@ -272,17 +272,23 @@ function showOtpCodeStage() {
 
 function mapRecoveryError(err) {
   const code = String(err?.code || '');
-  const msg = String(err?.message || '');
+  const msg = `${String(err?.message || '')} ${String(err?.cause?.message || '')}`;
+  if (code === 'NOT_ADMIN') {
+    return 'هذا الحساب غير مصرح له بالدخول إلى لوحة التحكم. لوحة التحكم مخصصة للمشرف المعتمد فقط.';
+  }
+  if (code === 'SETUP_INCOMPLETE') {
+    return 'قاعدة البيانات غير مهيأة بالكامل: نفّذوا ملف supabase/schema.sql في مشروع Supabase ثم أضيفوا بريد المشرف إلى جدول admins.';
+  }
   if (/expired|otp_expired/i.test(code + ' ' + msg)) {
-    return 'انتهت صلاحية رابط إعادة التعيين أو سبق استخدامه. اطلبوا رابطًا جديدًا بزر «نسيت كلمة المرور؟» ثم افتحوا أحدث رسالة.';
+    return 'انتهت صلاحية الرابط أو سبق استخدامه. اطلبوا رمز تحقق جديدًا من صفحة الدخول ثم استخدموا أحدث رسالة (أو أدخلوا رمز الـ6 أرقام).';
   }
   if (/access_denied|invalid|missing|token/i.test(code + ' ' + msg)) {
-    return 'رابط إعادة التعيين غير صالح. اطلبوا رابطًا جديدًا بزر «نسيت كلمة المرور؟» ثم افتحوا أحدث رسالة.';
+    return 'الرابط غير صالح. اطلبوا رمز تحقق جديدًا من صفحة الدخول ثم استخدموا أحدث رسالة.';
   }
   if (/network|fetch|failed to fetch|load failed|timeout/i.test(msg + ' ' + code)) {
-    return 'تعذّر الاتصال بخدمة المصادقة للتحقق من رابط إعادة التعيين. تحققوا من اتصالكم ثم أعيدوا فتح الرابط.';
+    return 'تعذّر الاتصال بخدمة المصادقة للتحقق من الرابط. تحققوا من اتصالكم ثم أعيدوا فتح الرابط.';
   }
-  return 'تعذّر التحقق من رابط إعادة التعيين. اطلبوا رابطًا جديدًا بزر «نسيت كلمة المرور؟».';
+  return 'تعذّر التحقق من الرابط. اطلبوا رمز تحقق جديدًا من صفحة الدخول.';
 }
 
 function mapPasswordUpdateError(err) {
@@ -499,7 +505,10 @@ async function handleSendEmailCode() {
   const email = pendingAdmin.email;
   setBusy('otp-send', true);
   try {
-    await backend.sendEmailOtp(email);
+    // The email link is optional (the 6-digit code still works), but when clicked it returns
+    // straight to login.html and signs the admin in after the admins-table check.
+    const redirectTo = new URL('login.html', location.href).href;
+    await backend.sendEmailOtp(email, redirectTo);
     if ($('emailOtpCode')) $('emailOtpCode').value = '';
     showOtpCodeStage();
     setInfo(`أرسلنا رمز تحقق مكوّنًا من 6 أرقام إلى ${email}. افتحوا بريدكم وأدخلوا الرمز في الخانة أعلاه للدخول دون كلمة مرور. إن لم تجدوا الرسالة فتحققوا من مجلد الرسائل غير المرغوب فيها (Spam).`);
@@ -667,33 +676,68 @@ function bindEvents() {
   // (no page reload), so handle it here too.
   window.addEventListener('hashchange', async () => {
     if (busy || recoveryChecking) return;
-    if (!/(access_token|type=recovery|token_hash|error_code|[#?&]error=)/.test(location.hash)) return;
+    if (!/(access_token|type=(recovery|magiclink)|token_hash|error_code|[#?&]error=)/.test(location.hash)) return;
     const result = await handleRecoveryLanding();
     // A rejected link must be visible: bring back the user form if the admin or reset form was showing.
     if (result.problem && $('loginForm')?.hidden) showUserStep({ focus: false });
   });
 }
 
-// Handles a recovery link landing on login.html (#access_token…&type=recovery, ?code=…,
-// ?token_hash=…&type=recovery or Supabase error params). Returns whether the reset form was opened
-// and whether the link was rejected, so boot() can keep the login form (and its error) visible.
+// Handles an email-link landing on login.html:
+//  - recovery (#access_token…&type=recovery, ?code=…, ?token_hash=…&type=recovery) → new-password form;
+//  - passwordless magic link (#access_token…&type=magiclink, ?token_hash=…&type=magiclink) → verify the
+//    admin email + admins table, save the local admin session and open admin.html;
+//  - Supabase error params → Arabic message on the login form.
+// Returns whether the link was consumed and whether it was rejected, so boot() can keep the
+// login form (and its error) visible instead of redirecting.
 async function handleRecoveryLanding() {
-  if (!isSupabaseConfigured || recoveryChecking) return { active: false, problem: false };
+  if (!isSupabaseConfigured || recoveryChecking) return { active: false, problem: false, kind: null };
   recoveryChecking = true;
   try {
     const recovery = await backend.recoverSessionFromUrl();
+    if (recovery?.active && recovery.kind === 'magiclink') {
+      const session = recovery.session;
+      const admin = getAdminIdentity();
+      let adminOk = false;
+      try {
+        adminOk = normalizeEmail(session?.user?.email) === admin.email && (await backend.isAdmin());
+      } catch (err) {
+        try { await backend.signOut(); } catch { /* ignore */ }
+        throw err;
+      }
+      if (!adminOk) {
+        try { await backend.signOut(); } catch { /* ignore */ }
+        try { clearUserSession(); } catch { /* ignore */ }
+        setError('loginError', mapRecoveryError(Object.assign(new Error('NOT_ADMIN'), { code: 'NOT_ADMIN' })));
+        return { active: false, problem: true, kind: 'magiclink' };
+      }
+      const saved = saveUserSession({
+        email: admin.email,
+        phone: admin.phone,
+        role: 'admin',
+        adminVerified: true,
+      });
+      if (!isAdminUserSession(saved)) {
+        try { await backend.signOut(); } catch { /* ignore */ }
+        setError('loginError', mapRecoveryError(Object.assign(new Error('NOT_ADMIN'), { code: 'NOT_ADMIN' })));
+        return { active: false, problem: true, kind: 'magiclink' };
+      }
+      // Full navigation so admin.html boots with both the local admin session and Supabase Auth session.
+      location.replace('admin.html');
+      return { active: true, problem: false, kind: 'magiclink' };
+    }
     if (recovery?.active) {
       showResetStep();
-      return { active: true, problem: false };
+      return { active: true, problem: false, kind: recovery.kind || 'recovery' };
     }
     if (recovery?.error) {
       setError('loginError', mapRecoveryError(recovery.error));
-      return { active: false, problem: true };
+      return { active: false, problem: true, kind: recovery.kind || null };
     }
-    return { active: false, problem: false };
+    return { active: false, problem: false, kind: null };
   } catch (err) {
     setError('loginError', mapRecoveryError(err));
-    return { active: false, problem: true };
+    return { active: false, problem: true, kind: null };
   } finally {
     recoveryChecking = false;
   }
