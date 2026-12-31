@@ -5,6 +5,7 @@
     "whatsapp": "213559784153",
     "is_open": true,
     "is_on_call": false,
+    "delivery_home_enabled": true,
     "hours_ar": "السبت – الخميس: 08:00 – 22:00\nالجمعة: 14:00 – 22:00",
     "hours_fr": "Samedi – Jeudi : 08h00 – 22h00\nVendredi : 14h00 – 22h00",
     "on_call_note_ar": "خارج أوقات العمل، تواصلوا معنا عبر واتساب لمعرفة الصيدلية المناوبة.",
@@ -80,7 +81,12 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["gel", "nettoyant", "hygiène", "peau sensible"],
+      "tags": [
+        "gel",
+        "nettoyant",
+        "hygiène",
+        "peau sensible"
+      ],
       "image_url": "assets/products/gel-lavant.svg",
       "usage_ar": "يُوضع على بشرة مبللة، يُدلك بلطف ثم يُشطف بالماء الفاتر.",
       "usage_fr": "Appliquer sur peau mouillée, masser doucement puis rincer à l'eau tiède.",
@@ -104,7 +110,13 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["sérum", "physiologique", "hygiène", "bébé"],
+      "tags": [
+        "sérum",
+        "physiologique",
+        "hygiène",
+        "bébé",
+        "new"
+      ],
       "image_url": "assets/products/serum-physiologique.svg",
       "usage_ar": "يُستخدم حسب الحاجة، أنبوبة واحدة لكل استعمال ثم تُرمى.",
       "usage_fr": "Utiliser selon le besoin, une unidose par usage puis la jeter.",
@@ -128,7 +140,11 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["pansements", "premiers secours", "soins"],
+      "tags": [
+        "pansements",
+        "premiers secours",
+        "soins"
+      ],
       "image_url": "assets/products/pansements-impermeables.svg",
       "usage_ar": "تُنظف المنطقة جيدًا قبل وضع الضمادة، وتُغيَّر يوميًا أو عند البلل.",
       "usage_fr": "Nettoyer la zone avant de poser le pansement, à changer chaque jour ou si humide.",
@@ -152,7 +168,12 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["gel", "hydroalcoolique", "mains", "hygiène"],
+      "tags": [
+        "gel",
+        "hydroalcoolique",
+        "mains",
+        "hygiène"
+      ],
       "image_url": "assets/products/gel-hydroalcoolique.svg",
       "usage_ar": "يُفرك كمية صغيرة على اليدين الجافتين حتى يجف تمامًا. للاستعمال الخارجي فقط.",
       "usage_fr": "Frotter une petite quantité sur mains sèches jusqu'à évaporation. Usage externe uniquement.",
@@ -176,7 +197,12 @@
       "is_featured": true,
       "badge_ar": "عرض",
       "badge_fr": "Promo",
-      "tags": ["trousse", "premiers secours", "urgence", "maison"],
+      "tags": [
+        "trousse",
+        "premiers secours",
+        "urgence",
+        "maison"
+      ],
       "image_url": "assets/products/trousse-premiers-secours.svg",
       "usage_ar": "يُنصح بمراجعة المحتويات واستبدال المستهلك منها دوريًا.",
       "usage_fr": "Vérifier régulièrement le contenu et remplacer les produits périmés.",
@@ -200,7 +226,13 @@
       "is_featured": true,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["crème", "hydratante", "visage", "peau sèche", "sans parfum"],
+      "tags": [
+        "crème",
+        "hydratante",
+        "visage",
+        "peau sèche",
+        "sans parfum"
+      ],
       "image_url": "assets/products/creme-hydratante.svg",
       "usage_ar": "يُوضع صباحًا و/أو مساءً على بشرة نظيفة وجافة مع تدليك لطيف.",
       "usage_fr": "Appliquer matin et/ou soir sur une peau propre et sèche avec un massage léger.",
@@ -224,7 +256,14 @@
       "is_featured": true,
       "badge_ar": "عرض",
       "badge_fr": "Promo",
-      "tags": ["solaire", "spf50", "visage", "protection", "été"],
+      "tags": [
+        "solaire",
+        "spf50",
+        "visage",
+        "protection",
+        "été",
+        "new"
+      ],
       "image_url": "assets/products/fluide-solaire-spf50.svg",
       "usage_ar": "يُوضع بسخاء قبل التعرض للشمس بربع ساعة، ويُعاد تطبيقه كل ساعتين وعند السباحة.",
       "usage_fr": "Appliquer généreusement 15 minutes avant l'exposition, renouveler toutes les 2 heures et après la baignade.",
@@ -248,7 +287,13 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["gel", "nettoyant", "purifiant", "peau grasse", "visage"],
+      "tags": [
+        "gel",
+        "nettoyant",
+        "purifiant",
+        "peau grasse",
+        "visage"
+      ],
       "image_url": "assets/products/gel-nettoyant-purifiant.svg",
       "usage_ar": "يُستخدم صباحًا ومساءً على بشرة مبللة، ثم يُشطف جيدًا.",
       "usage_fr": "Utiliser matin et soir sur peau mouillée, puis rincer abondamment.",
@@ -272,7 +317,13 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["crème", "mains", "ongles", "karité", "hydratation"],
+      "tags": [
+        "crème",
+        "mains",
+        "ongles",
+        "karité",
+        "hydratation"
+      ],
       "image_url": "assets/products/creme-mains.svg",
       "usage_ar": "يُدلك على اليدين عند الحاجة، مع التركيز على الأظافر والجلد المحيط بها.",
       "usage_fr": "Masser sur les mains selon le besoin, en insistant sur les ongles et les cuticules.",
@@ -296,7 +347,13 @@
       "is_featured": true,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["huile", "cheveux", "argan", "jojoba", "brillance"],
+      "tags": [
+        "huile",
+        "cheveux",
+        "argan",
+        "jojoba",
+        "brillance"
+      ],
       "image_url": "assets/products/huile-capillaire.svg",
       "usage_ar": "تُوضع بضع قطرات على أطراف الشعر الرطب أو الجاف، مع تجنب فروة الرأس الدهنية.",
       "usage_fr": "Déposer quelques gouttes sur les pointes humides ou sèches, en évitant le cuir chevelu gras.",
@@ -320,7 +377,13 @@
       "is_featured": true,
       "badge_ar": "الأكثر طلبًا",
       "badge_fr": "Best-seller",
-      "tags": ["vitamine c", "vitamine", "immunité", "effervescent", "orange"],
+      "tags": [
+        "vitamine c",
+        "vitamine",
+        "immunité",
+        "effervescent",
+        "orange"
+      ],
       "image_url": "assets/products/vitamine-c-1000.svg",
       "usage_ar": "قرص واحد يوميًا مذاب في كوب ماء، أو حسب إرشادات الصيدلي.",
       "usage_fr": "Un comprimé par jour dissous dans un verre d'eau, ou selon les conseils du pharmacien.",
@@ -344,7 +407,13 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["vitamine d3", "vitamine", "os", "soleil"],
+      "tags": [
+        "vitamine d3",
+        "vitamine",
+        "os",
+        "soleil",
+        "new"
+      ],
       "image_url": "assets/products/vitamine-d3.svg",
       "usage_ar": "كبسولة واحدة يوميًا مع وجبة، أو حسب توصية الصيدلي.",
       "usage_fr": "Une capsule par jour avec un repas, ou selon les conseils du pharmacien.",
@@ -368,7 +437,13 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["magnésium", "b6", "vitamine", "minéraux", "fatigue"],
+      "tags": [
+        "magnésium",
+        "b6",
+        "vitamine",
+        "minéraux",
+        "fatigue"
+      ],
       "image_url": "assets/products/magnesium-b6.svg",
       "usage_ar": "كبسولتان يوميًا مع كوب ماء، يُفضّل مع الوجبات.",
       "usage_fr": "Deux gélules par jour avec un verre d'eau, de préférence au cours des repas.",
@@ -392,7 +467,12 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["fer", "acide folique", "vitamine", "minéraux"],
+      "tags": [
+        "fer",
+        "acide folique",
+        "vitamine",
+        "minéraux"
+      ],
       "image_url": "assets/products/fer-acide-folique.svg",
       "usage_ar": "كبسولة واحدة يوميًا مع وجبة، مع تجنب تناوله مع الشاي أو القهوة.",
       "usage_fr": "Une gélule par jour avec un repas, à distance du thé et du café.",
@@ -416,7 +496,13 @@
       "is_featured": false,
       "badge_ar": "عرض",
       "badge_fr": "Promo",
-      "tags": ["oméga 3", "epa", "dha", "acides gras", "coeur"],
+      "tags": [
+        "oméga 3",
+        "epa",
+        "dha",
+        "acides gras",
+        "coeur"
+      ],
       "image_url": "assets/products/omega-3.svg",
       "usage_ar": "كبسولة إلى كبسولتين يوميًا مع وجبة، أو حسب إرشادات الصيدلي.",
       "usage_fr": "Une à deux capsules par jour avec un repas, ou selon les conseils du pharmacien.",
@@ -440,7 +526,13 @@
       "is_featured": true,
       "badge_ar": "مختار الصيدلي",
       "badge_fr": "Choix du pharmacien",
-      "tags": ["tensiomètre", "tension", "pressure", "moniteur", "santé"],
+      "tags": [
+        "tensiomètre",
+        "tension",
+        "pressure",
+        "moniteur",
+        "santé"
+      ],
       "image_url": "assets/products/tensiometre-electronique.svg",
       "usage_ar": "اجلس مسترخيًا، ضع الكف في مستوى القلب، وتجنب الكلام أثناء القياس. راجع دليل الاستعمال المرفق.",
       "usage_fr": "S'asseoir détendu, placer le brassard au niveau du cœur et ne pas parler pendant la mesure. Consulter le mode d'emploi fourni.",
@@ -464,7 +556,13 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["glucomètre", "glycémie", "sucre", "diabète", "autotest"],
+      "tags": [
+        "glucomètre",
+        "glycémie",
+        "sucre",
+        "diabète",
+        "autotest"
+      ],
       "image_url": "assets/products/glucometre.svg",
       "usage_ar": "راجع دليل الاستعمال وشروط الحفظ. لا تشارك الإبر أو المحاليل مع أشخاص آخرين.",
       "usage_fr": "Consulter le mode d'emploi et les conditions de conservation. Ne pas partager aiguilles ni solutions avec d'autres personnes.",
@@ -488,7 +586,12 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["thermomètre", "température", "fièvre", "famille"],
+      "tags": [
+        "thermomètre",
+        "température",
+        "fièvre",
+        "famille"
+      ],
       "image_url": "assets/products/thermometre-digital.svg",
       "usage_ar": "يُعقم الطرف قبل وبعد كل استعمال، ويُستخدم حسب نوع القياس المحدد في الدليل.",
       "usage_fr": "Désinfecter l'embout avant et après chaque utilisation, suivre le mode de mesure indiqué dans la notice.",
@@ -512,7 +615,14 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["oxymètre", "spo2", "oxygène", "pouls", "saturation"],
+      "tags": [
+        "oxymètre",
+        "spo2",
+        "oxygène",
+        "pouls",
+        "saturation",
+        "new"
+      ],
       "image_url": "assets/products/oxymetre-pouls.svg",
       "usage_ar": "ضع الإصبع داخل الجهاز وابقَ ساكنًا حتى تثبت القراءة. تُفسَّر النتائج من طرف المختص.",
       "usage_fr": "Placer le doigt dans l'appareil et rester immobile jusqu'à stabilisation. Les résultats doivent être interprétés par un professionnel.",
@@ -536,7 +646,12 @@
       "is_featured": false,
       "badge_ar": null,
       "badge_fr": null,
-      "tags": ["nébuliseur", "inhalation", "respiratoire", "compresseur"],
+      "tags": [
+        "nébuliseur",
+        "inhalation",
+        "respiratoire",
+        "compresseur"
+      ],
       "image_url": "assets/products/nebuliseur-compact.svg",
       "usage_ar": "يُستخدم فقط وفق إرشادات الطبيب أو الصيدلي ودليل الاستعمال المرفق.",
       "usage_fr": "Utiliser uniquement selon les indications du médecin ou du pharmacien et le mode d'emploi fourni.",
@@ -544,64 +659,296 @@
     }
   ],
   "wilayas": [
-    {"code": "01", "name_ar": "أدرار", "name_fr": "Adrar"},
-    {"code": "02", "name_ar": "الشلف", "name_fr": "Chlef"},
-    {"code": "03", "name_ar": "الأغواط", "name_fr": "Laghouat"},
-    {"code": "04", "name_ar": "أم البواقي", "name_fr": "Oum El Bouaghi"},
-    {"code": "05", "name_ar": "باتنة", "name_fr": "Batna"},
-    {"code": "06", "name_ar": "بجاية", "name_fr": "Béjaïa"},
-    {"code": "07", "name_ar": "بسكرة", "name_fr": "Biskra"},
-    {"code": "08", "name_ar": "بشار", "name_fr": "Béchar"},
-    {"code": "09", "name_ar": "البليدة", "name_fr": "Blida"},
-    {"code": "10", "name_ar": "البويرة", "name_fr": "Bouira"},
-    {"code": "11", "name_ar": "تمنراست", "name_fr": "Tamanrasset"},
-    {"code": "12", "name_ar": "تبسة", "name_fr": "Tébessa"},
-    {"code": "13", "name_ar": "تلمسان", "name_fr": "Tlemcen"},
-    {"code": "14", "name_ar": "تيارت", "name_fr": "Tiaret"},
-    {"code": "15", "name_ar": "تيزي وزو", "name_fr": "Tizi Ouzou"},
-    {"code": "16", "name_ar": "الجزائر", "name_fr": "Alger"},
-    {"code": "17", "name_ar": "الجلفة", "name_fr": "Djelfa"},
-    {"code": "18", "name_ar": "جيجل", "name_fr": "Jijel"},
-    {"code": "19", "name_ar": "سطيف", "name_fr": "Sétif"},
-    {"code": "20", "name_ar": "سعيدة", "name_fr": "Saïda"},
-    {"code": "21", "name_ar": "سكيكدة", "name_fr": "Skikda"},
-    {"code": "22", "name_ar": "سيدي بلعباس", "name_fr": "Sidi Bel Abbès"},
-    {"code": "23", "name_ar": "عنابة", "name_fr": "Annaba"},
-    {"code": "24", "name_ar": "قالمة", "name_fr": "Guelma"},
-    {"code": "25", "name_ar": "قسنطينة", "name_fr": "Constantine"},
-    {"code": "26", "name_ar": "المدية", "name_fr": "Médéa"},
-    {"code": "27", "name_ar": "مستغانم", "name_fr": "Mostaganem"},
-    {"code": "28", "name_ar": "المسيلة", "name_fr": "M'Sila"},
-    {"code": "29", "name_ar": "معسكر", "name_fr": "Mascara"},
-    {"code": "30", "name_ar": "ورقلة", "name_fr": "Ouargla"},
-    {"code": "31", "name_ar": "وهران", "name_fr": "Oran"},
-    {"code": "32", "name_ar": "البيض", "name_fr": "El Bayadh"},
-    {"code": "33", "name_ar": "إليزي", "name_fr": "Illizi"},
-    {"code": "34", "name_ar": "برج بوعريريج", "name_fr": "Bordj Bou Arréridj"},
-    {"code": "35", "name_ar": "بومرداس", "name_fr": "Boumerdès"},
-    {"code": "36", "name_ar": "الطارف", "name_fr": "El Tarf"},
-    {"code": "37", "name_ar": "تندوف", "name_fr": "Tindouf"},
-    {"code": "38", "name_ar": "تيسمسيلت", "name_fr": "Tissemsilt"},
-    {"code": "39", "name_ar": "الوادي", "name_fr": "El Oued"},
-    {"code": "40", "name_ar": "خنشلة", "name_fr": "Khenchela"},
-    {"code": "41", "name_ar": "سوق أهراس", "name_fr": "Souk Ahras"},
-    {"code": "42", "name_ar": "تيبازة", "name_fr": "Tipaza"},
-    {"code": "43", "name_ar": "ميلة", "name_fr": "Mila"},
-    {"code": "44", "name_ar": "عين الدفلى", "name_fr": "Aïn Defla"},
-    {"code": "45", "name_ar": "النعامة", "name_fr": "Naâma"},
-    {"code": "46", "name_ar": "عين تموشنت", "name_fr": "Aïn Témouchent"},
-    {"code": "47", "name_ar": "غرداية", "name_fr": "Ghardaïa"},
-    {"code": "48", "name_ar": "غليزان", "name_fr": "Relizane"},
-    {"code": "49", "name_ar": "تيميمون", "name_fr": "Timimoun"},
-    {"code": "50", "name_ar": "برج باجي مختار", "name_fr": "Bordj Badji Mokhtar"},
-    {"code": "51", "name_ar": "أولاد جلال", "name_fr": "Ouled Djellal"},
-    {"code": "52", "name_ar": "بني عباس", "name_fr": "Béni Abbès"},
-    {"code": "53", "name_ar": "عين صالح", "name_fr": "In Salah"},
-    {"code": "54", "name_ar": "عين قزام", "name_fr": "In Guezzam"},
-    {"code": "55", "name_ar": "تقرت", "name_fr": "Touggourt"},
-    {"code": "56", "name_ar": "جانت", "name_fr": "Djanet"},
-    {"code": "57", "name_ar": "المغير", "name_fr": "El M'Ghair"},
-    {"code": "58", "name_ar": "المنيعة", "name_fr": "El Meniaa"}
+    {
+      "code": "01",
+      "name_ar": "أدرار",
+      "name_fr": "Adrar"
+    },
+    {
+      "code": "02",
+      "name_ar": "الشلف",
+      "name_fr": "Chlef"
+    },
+    {
+      "code": "03",
+      "name_ar": "الأغواط",
+      "name_fr": "Laghouat"
+    },
+    {
+      "code": "04",
+      "name_ar": "أم البواقي",
+      "name_fr": "Oum El Bouaghi"
+    },
+    {
+      "code": "05",
+      "name_ar": "باتنة",
+      "name_fr": "Batna"
+    },
+    {
+      "code": "06",
+      "name_ar": "بجاية",
+      "name_fr": "Béjaïa"
+    },
+    {
+      "code": "07",
+      "name_ar": "بسكرة",
+      "name_fr": "Biskra"
+    },
+    {
+      "code": "08",
+      "name_ar": "بشار",
+      "name_fr": "Béchar"
+    },
+    {
+      "code": "09",
+      "name_ar": "البليدة",
+      "name_fr": "Blida"
+    },
+    {
+      "code": "10",
+      "name_ar": "البويرة",
+      "name_fr": "Bouira"
+    },
+    {
+      "code": "11",
+      "name_ar": "تمنراست",
+      "name_fr": "Tamanrasset"
+    },
+    {
+      "code": "12",
+      "name_ar": "تبسة",
+      "name_fr": "Tébessa"
+    },
+    {
+      "code": "13",
+      "name_ar": "تلمسان",
+      "name_fr": "Tlemcen"
+    },
+    {
+      "code": "14",
+      "name_ar": "تيارت",
+      "name_fr": "Tiaret"
+    },
+    {
+      "code": "15",
+      "name_ar": "تيزي وزو",
+      "name_fr": "Tizi Ouzou"
+    },
+    {
+      "code": "16",
+      "name_ar": "الجزائر",
+      "name_fr": "Alger"
+    },
+    {
+      "code": "17",
+      "name_ar": "الجلفة",
+      "name_fr": "Djelfa"
+    },
+    {
+      "code": "18",
+      "name_ar": "جيجل",
+      "name_fr": "Jijel"
+    },
+    {
+      "code": "19",
+      "name_ar": "سطيف",
+      "name_fr": "Sétif"
+    },
+    {
+      "code": "20",
+      "name_ar": "سعيدة",
+      "name_fr": "Saïda"
+    },
+    {
+      "code": "21",
+      "name_ar": "سكيكدة",
+      "name_fr": "Skikda"
+    },
+    {
+      "code": "22",
+      "name_ar": "سيدي بلعباس",
+      "name_fr": "Sidi Bel Abbès"
+    },
+    {
+      "code": "23",
+      "name_ar": "عنابة",
+      "name_fr": "Annaba"
+    },
+    {
+      "code": "24",
+      "name_ar": "قالمة",
+      "name_fr": "Guelma"
+    },
+    {
+      "code": "25",
+      "name_ar": "قسنطينة",
+      "name_fr": "Constantine"
+    },
+    {
+      "code": "26",
+      "name_ar": "المدية",
+      "name_fr": "Médéa"
+    },
+    {
+      "code": "27",
+      "name_ar": "مستغانم",
+      "name_fr": "Mostaganem"
+    },
+    {
+      "code": "28",
+      "name_ar": "المسيلة",
+      "name_fr": "M'Sila"
+    },
+    {
+      "code": "29",
+      "name_ar": "معسكر",
+      "name_fr": "Mascara"
+    },
+    {
+      "code": "30",
+      "name_ar": "ورقلة",
+      "name_fr": "Ouargla"
+    },
+    {
+      "code": "31",
+      "name_ar": "وهران",
+      "name_fr": "Oran"
+    },
+    {
+      "code": "32",
+      "name_ar": "البيض",
+      "name_fr": "El Bayadh"
+    },
+    {
+      "code": "33",
+      "name_ar": "إليزي",
+      "name_fr": "Illizi"
+    },
+    {
+      "code": "34",
+      "name_ar": "برج بوعريريج",
+      "name_fr": "Bordj Bou Arréridj"
+    },
+    {
+      "code": "35",
+      "name_ar": "بومرداس",
+      "name_fr": "Boumerdès"
+    },
+    {
+      "code": "36",
+      "name_ar": "الطارف",
+      "name_fr": "El Tarf"
+    },
+    {
+      "code": "37",
+      "name_ar": "تندوف",
+      "name_fr": "Tindouf"
+    },
+    {
+      "code": "38",
+      "name_ar": "تيسمسيلت",
+      "name_fr": "Tissemsilt"
+    },
+    {
+      "code": "39",
+      "name_ar": "الوادي",
+      "name_fr": "El Oued"
+    },
+    {
+      "code": "40",
+      "name_ar": "خنشلة",
+      "name_fr": "Khenchela"
+    },
+    {
+      "code": "41",
+      "name_ar": "سوق أهراس",
+      "name_fr": "Souk Ahras"
+    },
+    {
+      "code": "42",
+      "name_ar": "تيبازة",
+      "name_fr": "Tipaza"
+    },
+    {
+      "code": "43",
+      "name_ar": "ميلة",
+      "name_fr": "Mila"
+    },
+    {
+      "code": "44",
+      "name_ar": "عين الدفلى",
+      "name_fr": "Aïn Defla"
+    },
+    {
+      "code": "45",
+      "name_ar": "النعامة",
+      "name_fr": "Naâma"
+    },
+    {
+      "code": "46",
+      "name_ar": "عين تموشنت",
+      "name_fr": "Aïn Témouchent"
+    },
+    {
+      "code": "47",
+      "name_ar": "غرداية",
+      "name_fr": "Ghardaïa"
+    },
+    {
+      "code": "48",
+      "name_ar": "غليزان",
+      "name_fr": "Relizane"
+    },
+    {
+      "code": "49",
+      "name_ar": "تيميمون",
+      "name_fr": "Timimoun"
+    },
+    {
+      "code": "50",
+      "name_ar": "برج باجي مختار",
+      "name_fr": "Bordj Badji Mokhtar"
+    },
+    {
+      "code": "51",
+      "name_ar": "أولاد جلال",
+      "name_fr": "Ouled Djellal"
+    },
+    {
+      "code": "52",
+      "name_ar": "بني عباس",
+      "name_fr": "Béni Abbès"
+    },
+    {
+      "code": "53",
+      "name_ar": "عين صالح",
+      "name_fr": "In Salah"
+    },
+    {
+      "code": "54",
+      "name_ar": "عين قزام",
+      "name_fr": "In Guezzam"
+    },
+    {
+      "code": "55",
+      "name_ar": "تقرت",
+      "name_fr": "Touggourt"
+    },
+    {
+      "code": "56",
+      "name_ar": "جانت",
+      "name_fr": "Djanet"
+    },
+    {
+      "code": "57",
+      "name_ar": "المغير",
+      "name_fr": "El M'Ghair"
+    },
+    {
+      "code": "58",
+      "name_ar": "المنيعة",
+      "name_fr": "El Meniaa"
+    }
   ],
   "demoOrders": [
     {
@@ -617,9 +964,18 @@
       "status": "new",
       "minutes_ago": 25,
       "items": [
-        {"product_id": "gel-lavant-doux", "qty": 2},
-        {"product_id": "serum-physiologique", "qty": 1},
-        {"product_id": "fluide-solaire-spf50", "qty": 1}
+        {
+          "product_id": "gel-lavant-doux",
+          "qty": 2
+        },
+        {
+          "product_id": "serum-physiologique",
+          "qty": 1
+        },
+        {
+          "product_id": "fluide-solaire-spf50",
+          "qty": 1
+        }
       ]
     },
     {
@@ -635,7 +991,10 @@
       "status": "preparing",
       "minutes_ago": 180,
       "items": [
-        {"product_id": "tensiometre-electronique", "qty": 1}
+        {
+          "product_id": "tensiometre-electronique",
+          "qty": 1
+        }
       ]
     },
     {
@@ -651,9 +1010,18 @@
       "status": "out_for_delivery",
       "minutes_ago": 1500,
       "items": [
-        {"product_id": "vitamine-c-1000", "qty": 1},
-        {"product_id": "magnesium-b6", "qty": 1},
-        {"product_id": "omega-3", "qty": 1}
+        {
+          "product_id": "vitamine-c-1000",
+          "qty": 1
+        },
+        {
+          "product_id": "magnesium-b6",
+          "qty": 1
+        },
+        {
+          "product_id": "omega-3",
+          "qty": 1
+        }
       ]
     },
     {
@@ -669,8 +1037,14 @@
       "status": "completed",
       "minutes_ago": 3000,
       "items": [
-        {"product_id": "creme-hydratante", "qty": 1},
-        {"product_id": "gel-nettoyant-purifiant", "qty": 1}
+        {
+          "product_id": "creme-hydratante",
+          "qty": 1
+        },
+        {
+          "product_id": "gel-nettoyant-purifiant",
+          "qty": 1
+        }
       ]
     },
     {
@@ -686,7 +1060,10 @@
       "status": "cancelled",
       "minutes_ago": 4500,
       "items": [
-        {"product_id": "huile-capillaire", "qty": 1}
+        {
+          "product_id": "huile-capillaire",
+          "qty": 1
+        }
       ]
     }
   ],

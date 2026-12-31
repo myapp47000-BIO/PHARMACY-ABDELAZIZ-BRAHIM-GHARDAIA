@@ -6,6 +6,7 @@ export const SEED = {
     "whatsapp": "213559784153",
     "is_open": true,
     "is_on_call": false,
+    "delivery_home_enabled": true,
     "hours_ar": "السبت – الخميس: 08:00 – 22:00\nالجمعة: 14:00 – 22:00",
     "hours_fr": "Samedi – Jeudi : 08h00 – 22h00\nVendredi : 14h00 – 22h00",
     "on_call_note_ar": "خارج أوقات العمل، تواصلوا معنا عبر واتساب لمعرفة الصيدلية المناوبة.",
@@ -114,7 +115,8 @@ export const SEED = {
         "sérum",
         "physiologique",
         "hygiène",
-        "bébé"
+        "bébé",
+        "new"
       ],
       "image_url": "assets/products/serum-physiologique.svg",
       "usage_ar": "يُستخدم حسب الحاجة، أنبوبة واحدة لكل استعمال ثم تُرمى.",
@@ -260,7 +262,8 @@ export const SEED = {
         "spf50",
         "visage",
         "protection",
-        "été"
+        "été",
+        "new"
       ],
       "image_url": "assets/products/fluide-solaire-spf50.svg",
       "usage_ar": "يُوضع بسخاء قبل التعرض للشمس بربع ساعة، ويُعاد تطبيقه كل ساعتين وعند السباحة.",
@@ -409,7 +412,8 @@ export const SEED = {
         "vitamine d3",
         "vitamine",
         "os",
-        "soleil"
+        "soleil",
+        "new"
       ],
       "image_url": "assets/products/vitamine-d3.svg",
       "usage_ar": "كبسولة واحدة يوميًا مع وجبة، أو حسب توصية الصيدلي.",
@@ -617,7 +621,8 @@ export const SEED = {
         "spo2",
         "oxygène",
         "pouls",
-        "saturation"
+        "saturation",
+        "new"
       ],
       "image_url": "assets/products/oxymetre-pouls.svg",
       "usage_ar": "ضع الإصبع داخل الجهاز وابقَ ساكنًا حتى تثبت القراءة. تُفسَّر النتائج من طرف المختص.",

@@ -89,6 +89,7 @@ create table if not exists public.store_settings (
   whatsapp            text not null default '213559784153',
   is_open             boolean not null default true,
   is_on_call          boolean not null default false,
+  delivery_home_enabled boolean not null default true,
   hours_ar            text not null default '',
   hours_fr            text not null default '',
   on_call_note_ar     text not null default '',
@@ -104,7 +105,10 @@ create table if not exists public.store_settings (
   payment_details_fr  text not null default '',
   updated_at          timestamptz not null default now()
 );
-comment on table public.store_settings is 'إعدادات المتجر: الهاتف/واتساب، حالة الصيدلية، أوقات العمل، رسوم التوصيل، وطرق الدفع المفعّلة. صف واحد فقط id = 1.';
+-- Idempotent upgrade for databases created before the home-delivery toggle existed.
+alter table public.store_settings add column if not exists delivery_home_enabled boolean not null default true;
+comment on table public.store_settings is 'إعدادات المتجر: الهاتف/واتساب، حالة الصيدلية، أوقات العمل، تفعيل التوصيل إلى المنزل، رسوم التوصيل، وطرق الدفع المفعّلة. صف واحد فقط id = 1.';
+comment on column public.store_settings.delivery_home_enabled is 'تفعيل/تعطيل خدمة التوصيل إلى المنزل. عند التعطيل يبقى الاستلام من الصيدلية متاحًا فقط.';
 
 -- 1.6 Orders ------------------------------------------------------------------
 --    Item snapshots (name, unit price, line total, image) are stored in `items` (jsonb)
@@ -233,7 +237,7 @@ $$;
 
 -- 2.3 Orders: validate + snapshot + compute fees/totals on EVERY insert --------
 --    Mirrors the Demo Mode rules in js/backend.js (demoCreateOrder / demoDeliverFee):
---      • delivery: pickup (wilaya 47, delivery_fee_pickup) | home
+--      • delivery: pickup (wilaya 47, delivery_fee_pickup) | home (only when delivery_home_enabled is true)
 --                  home in wilaya 47 → delivery_fee_local, other wilayas → delivery_fee_wilaya
 --      • payment must be enabled in store_settings at insert time
 --      • items: 1..50 distinct lines, qty 1..20, product exists + is_active + stock >= qty
@@ -324,6 +328,9 @@ begin
     v_commune := '';
     v_address := left(btrim(coalesce(nullif(btrim(new.address), ''), 'استلام من الصيدلية – حي إيدر')), 220);
   elsif v_method = 'home' then
+    if s.delivery_home_enabled is not true then
+      raise exception 'DELIVERY_UNAVAILABLE';
+    end if;
     v_commune := btrim(regexp_replace(coalesce(new.commune, ''), '[[:space:]]+', ' ', 'g'));
     v_address := btrim(coalesce(new.address, ''));
     if char_length(v_commune) < 2 or char_length(v_commune) > 80 then

@@ -21,6 +21,34 @@ const MAX_QTY = 20;
 const ALLOWED_ATTACHMENT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 
+// Special storefront catalog modes (PROMO / Nouveautés) — virtual categories, no schema change.
+const PROMO_CAT = 'promo';
+const NEW_CAT = 'new';
+const NEW_PRODUCT_TAG = 'new';
+const NEW_WORD_TOKENS = ['new', 'nouveau', 'nouveaute', 'nouveautes', 'جديد'];
+const SPECIAL_MODES = {
+  [PROMO_CAT]: {
+    hash: '#promo',
+    icon: 'tag',
+    label: 'nav.promo',
+    title: 'promo.title',
+    desc: 'promo.desc',
+    cardDesc: 'promo.cardDesc',
+    emptyTitle: 'promo.emptyTitle',
+    emptyDesc: 'promo.emptyDesc',
+  },
+  [NEW_CAT]: {
+    hash: '#nouveautes',
+    icon: 'sparkles',
+    label: 'nav.new',
+    title: 'new.title',
+    desc: 'new.desc',
+    cardDesc: 'new.cardDesc',
+    emptyTitle: 'new.emptyTitle',
+    emptyDesc: 'new.emptyDesc',
+  },
+};
+
 const state = {
   settings: null,
   categories: [],
@@ -150,6 +178,7 @@ function applyData(data) {
 }
 
 function renderCatalogUI() {
+  syncCatalogHash();
   renderCategoryNav();
   renderCategoryCards();
   renderCatalog();
@@ -321,6 +350,26 @@ function updateFooterUI() {
   if (el('footerLegal')) el('footerLegal').textContent = t('footer.legal');
 }
 
+function isHomeDeliveryEnabled(settings = state.settings || SEED.settings) {
+  return settings?.delivery_home_enabled !== false;
+}
+
+function updateDeliveryUI() {
+  const enabled = isHomeDeliveryEnabled();
+  const topbarText = document.querySelector('.topbar-item [data-i18n="topbar.text"]');
+  if (topbarText) topbarText.textContent = enabled ? t('topbar.text') : t('topbar.textPickup');
+  el('deliveryGrid')?.classList.toggle('is-home-off', !enabled);
+  el('featuresGrid')?.classList.toggle('is-home-off', !enabled);
+  ['deliveryHomeCard', 'deliveryOtherCard', 'heroDeliveryFloat', 'heroTrustDelivery', 'featureDelivery', 'featureWilayas'].forEach((id) => {
+    const node = el(id);
+    if (node) node.hidden = !enabled;
+  });
+  const notice = el('deliveryHomeOffNotice');
+  if (notice) notice.hidden = enabled;
+  const desc = el('deliveryDesc');
+  if (desc) desc.textContent = enabled ? t('delivery.desc') : t('delivery.descPickup');
+}
+
 function applySettingsUI() {
   const st = currentStatus();
   const pill = el('statusPill');
@@ -335,21 +384,68 @@ function applySettingsUI() {
   updateFeesUI();
   renderDeliveryPayments();
   updateFooterUI();
-  const topbarText = document.querySelector('.topbar-item [data-i18n="topbar.text"]');
-  if (topbarText) topbarText.textContent = t('topbar.text');
+  updateDeliveryUI();
 }
 
 // ---------------------------------------------------------------------------
 // Categories & catalog rendering
 // ---------------------------------------------------------------------------
+function isPromoProduct(product) {
+  const oldPrice = Number(product?.old_price);
+  const price = Number(product?.price);
+  return Number.isFinite(oldPrice) && Number.isFinite(price) && oldPrice > price;
+}
+
+function isNewWord(value) {
+  const word = fold(value);
+  if (!word) return false;
+  return NEW_WORD_TOKENS.includes(word) || word.includes('nouveaut');
+}
+
+function isNewProduct(product) {
+  if (!product) return false;
+  const tags = Array.isArray(product.tags) ? product.tags : [];
+  if (tags.some((tag) => fold(tag) === NEW_PRODUCT_TAG || isNewWord(tag))) return true;
+  return isNewWord(product.badge_ar) || isNewWord(product.badge_fr);
+}
+
+function productInCategory(product, cat) {
+  if (cat === PROMO_CAT) return isPromoProduct(product);
+  if (cat === NEW_CAT) return isNewProduct(product);
+  return cat === 'all' || product.category_id === cat;
+}
+
+function specialCatFromHash(hash = window.location.hash) {
+  const value = String(hash || '').toLowerCase();
+  if (value === '#promo') return PROMO_CAT;
+  if (value === '#nouveautes' || value === '#new') return NEW_CAT;
+  return null;
+}
+
+function syncCatalogHash() {
+  const mode = SPECIAL_MODES[state.cat];
+  const current = window.location.hash;
+  try {
+    if (mode) {
+      if (current !== mode.hash) {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${mode.hash}`);
+      }
+    } else if (current === '#promo' || current === '#nouveautes' || current === '#new') {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+  } catch { /* history may be unavailable in sandboxed contexts */ }
+}
+
 function displayBadges(product, lang) {
   const badges = [];
-  const oldPrice = Number(product.old_price);
-  const hasOld = Number.isFinite(oldPrice) && oldPrice > Number(product.price);
+  const promo = isPromoProduct(product);
+  const isNew = isNewProduct(product);
   const custom = localized(product, 'badge', lang);
-  if (hasOld) badges.push({ cls: 'is-promo', text: custom || t('product.offer') });
-  else if (custom) badges.push({ cls: 'is-featured', text: custom });
-  else if (product.is_featured) badges.push({ cls: 'is-featured', text: t('product.featured') });
+  const customText = custom && !isNewWord(custom) ? custom : '';
+  if (promo) badges.push({ cls: 'is-promo', text: customText || t('product.offer') });
+  if (isNew) badges.push({ cls: 'is-new', text: t('product.new') });
+  if (!promo && customText) badges.push({ cls: 'is-featured', text: customText });
+  else if (!promo && !isNew && !customText && product.is_featured) badges.push({ cls: 'is-featured', text: t('product.featured') });
   return badges.map((b) => `<span class="p-badge ${b.cls}">${escapeHtml(b.text)}</span>`).join('');
 }
 
@@ -365,21 +461,42 @@ function renderCategoryNav() {
   const parts = [
     `<button type="button" class="cat-link ${state.cat === 'all' && !state.search ? 'is-active' : ''}" data-cat="all">${escapeHtml(t('nav.catalog'))}</button>`,
   ];
+  Object.entries(SPECIAL_MODES).forEach(([mode, cfg]) => {
+    const active = state.cat === mode && !state.search;
+    parts.push(`<button type="button" class="cat-link cat-link-${mode} ${active ? 'is-active' : ''}" data-cat="${mode}">${icon(cfg.icon, 13)}${escapeHtml(t(cfg.label))}</button>`);
+  });
   state.categories.forEach((c) => {
     parts.push(`<button type="button" class="cat-link ${state.cat === c.id ? 'is-active' : ''}" data-cat="${escapeHtml(c.id)}">${escapeHtml(localized(c, 'name', lang))}</button>`);
   });
   container.innerHTML = parts.join('');
 }
 
+function specialCategoryCardHtml(mode, lang) {
+  const cfg = SPECIAL_MODES[mode];
+  const items = state.products.filter((p) => productInCategory(p, mode));
+  const thumbs = items.slice(0, 2).map((p) => (
+    `<img class="category-thumb" src="${escapeHtml(productImage(p))}" alt="" loading="lazy" width="82" height="82">`
+  )).join('');
+  const active = state.cat === mode && !state.search;
+  const arrow = lang === 'ar' ? 'arrow-left' : 'arrow-right';
+  return `<article class="category-card is-special is-${mode} ${active ? 'is-active' : ''}" role="button" tabindex="0" data-cat="${mode}" aria-pressed="${active}">
+    <span class="category-top">
+      <span class="category-ic">${icon(cfg.icon, 21)}</span>
+      <span class="category-count">${escapeHtml(t('categories.count', { count: formatNumber(items.length, lang) }))}</span>
+    </span>
+    <h3>${escapeHtml(t(cfg.title))}</h3>
+    <p>${escapeHtml(t(cfg.cardDesc))}</p>
+    <span class="category-thumbs">${thumbs || `<span class="category-empty-thumb">${icon(cfg.icon, 26)}</span>`}</span>
+    <span class="category-cta">${escapeHtml(t('categories.browse'))}${icon(arrow, 15)}</span>
+  </article>`;
+}
+
 function renderCategoryCards() {
   const container = el('categoryCards');
   if (!container) return;
-  if (!state.categories.length) {
-    container.innerHTML = '';
-    return;
-  }
   const lang = getLang();
-  container.innerHTML = state.categories.map((c) => {
+  const specials = Object.keys(SPECIAL_MODES).map((mode) => specialCategoryCardHtml(mode, lang));
+  const cards = state.categories.map((c) => {
     const items = state.products.filter((p) => p.category_id === c.id);
     const thumbs = items.slice(0, 2).map((p) => (
       `<img class="category-thumb" src="${escapeHtml(productImage(p))}" alt="" loading="lazy" width="82" height="82">`
@@ -396,7 +513,8 @@ function renderCategoryCards() {
       <span class="category-thumbs">${thumbs || `<span class="category-empty-thumb">${icon('package', 26)}</span>`}</span>
       <span class="category-cta">${escapeHtml(t('categories.browse'))}${icon(arrow, 15)}</span>
     </article>`;
-  }).join('');
+  });
+  container.innerHTML = [...specials, ...cards].join('');
 }
 
 function searchHaystack(product) {
@@ -422,7 +540,7 @@ function productMatches(product, tokens) {
 
 function getFilteredProducts() {
   const tokens = searchTokens(state.search);
-  let list = state.products.filter((p) => (state.cat === 'all' || p.category_id === state.cat) && productMatches(p, tokens));
+  let list = state.products.filter((p) => productInCategory(p, state.cat) && productMatches(p, tokens));
   const lang = getLang();
   const byOrder = (a, b) => (Number(a.sort_order) || 99) - (Number(b.sort_order) || 99);
   list = list.slice();
@@ -481,10 +599,15 @@ function renderCatalog() {
   const all = state.products;
   const list = getFilteredProducts();
   const category = state.categories.find((c) => c.id === state.cat);
+  const special = SPECIAL_MODES[state.cat] || null;
+  const activeSpecial = special && !state.search ? special : null;
 
   if (state.search) {
     if (heading) heading.textContent = t('catalog.resultsFor', { q: state.search });
     if (description) description.textContent = t('catalog.desc');
+  } else if (special) {
+    if (heading) heading.textContent = t(special.title);
+    if (description) description.textContent = t(special.desc);
   } else if (category) {
     if (heading) heading.textContent = localized(category, 'name', lang);
     if (description) description.textContent = localized(category, 'desc', lang);
@@ -492,6 +615,11 @@ function renderCatalog() {
     if (heading) heading.textContent = t('catalog.title');
     if (description) description.textContent = t('catalog.desc');
   }
+
+  const emptyTitle = el('catalogEmptyTitle');
+  const emptyDesc = el('catalogEmptyDesc');
+  if (emptyTitle) emptyTitle.textContent = activeSpecial ? t(activeSpecial.emptyTitle) : t('catalog.emptyTitle');
+  if (emptyDesc) emptyDesc.textContent = activeSpecial ? t(activeSpecial.emptyDesc) : t('catalog.emptyDesc');
 
   if (meta) {
     const parts = [
@@ -502,6 +630,8 @@ function renderCatalog() {
     }
     if (category) {
       parts.push(`<span class="meta-chip">${escapeHtml(localized(category, 'name', lang))}<button type="button" data-meta-clear="cat" aria-label="${escapeHtml(t('catalog.reset'))}">${icon('x', 11)}</button></span>`);
+    } else if (special) {
+      parts.push(`<span class="meta-chip is-special">${icon(special.icon, 12)}${escapeHtml(t(special.label))}<button type="button" data-meta-clear="cat" aria-label="${escapeHtml(t('catalog.reset'))}">${icon('x', 11)}</button></span>`);
     }
     if (state.search || state.cat !== 'all') {
       parts.push(`<span class="catalog-meta-spacer"></span><button type="button" class="meta-reset" data-meta-clear="all">${escapeHtml(t('catalog.reset'))}</button>`);
@@ -1204,15 +1334,44 @@ function coItemHtml(line) {
   </div>`;
 }
 
+function methodOptionsHtml(selected = '') {
+  const lang = getLang();
+  const homeEnabled = isHomeDeliveryEnabled();
+  const pickupFee = Number(state.settings?.delivery_fee_pickup) || 0;
+  const sel = homeEnabled && selected !== 'pickup' ? 'home' : 'pickup';
+  const homeCard = homeEnabled
+    ? `<label class="method-card">
+        <input type="radio" name="coMethod" value="home" ${sel === 'home' ? 'checked' : ''}>
+        <span class="radio-dot"></span>
+        <span class="method-ic">${icon('truck', 20)}</span>
+        <span class="method-copy">
+          <strong>${escapeHtml(t('checkout.method.home'))}</strong>
+          <small>${escapeHtml(t('checkout.method.homeLocal'))} / ${escapeHtml(t('checkout.method.homeWilaya'))}</small>
+        </span>
+      </label>`
+    : '';
+  return `${homeCard}
+      <label class="method-card">
+        <input type="radio" name="coMethod" value="pickup" ${sel === 'pickup' ? 'checked' : ''}>
+        <span class="radio-dot"></span>
+        <span class="method-ic">${icon('store', 20)}</span>
+        <span class="method-copy">
+          <strong>${escapeHtml(t('checkout.method.pickup'))}</strong>
+          <small>${escapeHtml(t('checkout.method.pickupDesc'))}</small>
+          <span class="method-price">${escapeHtml(pickupFee <= 0 ? t('delivery.pickup.fee') : formatDZD(pickupFee, lang))}</span>
+        </span>
+      </label>`;
+}
+
 function checkoutModalHtml() {
   const lang = getLang();
   const { lines, count, subtotal } = getCartTotals();
   const defaultWilaya = '47';
-  const method = 'home';
+  const homeEnabled = isHomeDeliveryEnabled();
+  const method = homeEnabled ? 'home' : 'pickup';
   const fee = deliveryFeeFor(method, defaultWilaya);
   const feeText = fee <= 0 ? t('delivery.pickup.fee') : formatDZD(fee, lang);
   const total = subtotal + fee;
-  const pickupFee = Number(state.settings?.delivery_fee_pickup) || 0;
   const payment = getEnabledPayments()[0] || '';
 
   const html = `<div class="modal-backdrop" data-modal-backdrop>
@@ -1245,29 +1404,14 @@ function checkoutModalHtml() {
                   </div>
                   <div class="span-2 field">
                     <span class="field-label">${escapeHtml(t('checkout.method'))}<span class="req" aria-hidden="true">*</span></span>
-                    <div class="method-grid" role="radiogroup" aria-label="${escapeHtml(t('checkout.method'))}">
-                      <label class="method-card">
-                        <input type="radio" name="coMethod" value="home" checked>
-                        <span class="radio-dot"></span>
-                        <span class="method-ic">${icon('truck', 20)}</span>
-                        <span class="method-copy">
-                          <strong>${escapeHtml(t('checkout.method.home'))}</strong>
-                          <small>${escapeHtml(t('checkout.method.homeLocal'))} / ${escapeHtml(t('checkout.method.homeWilaya'))}</small>
-                        </span>
-                      </label>
-                      <label class="method-card">
-                        <input type="radio" name="coMethod" value="pickup">
-                        <span class="radio-dot"></span>
-                        <span class="method-ic">${icon('store', 20)}</span>
-                        <span class="method-copy">
-                          <strong>${escapeHtml(t('checkout.method.pickup'))}</strong>
-                          <small>${escapeHtml(t('checkout.method.pickupDesc'))}</small>
-                          <span class="method-price">${escapeHtml(pickupFee <= 0 ? t('delivery.pickup.fee') : formatDZD(pickupFee, lang))}</span>
-                        </span>
-                      </label>
+                    <div class="method-grid${homeEnabled ? '' : ' is-single'}" id="coMethodGrid" role="radiogroup" aria-label="${escapeHtml(t('checkout.method'))}">
+                      ${methodOptionsHtml(method)}
                     </div>
                   </div>
-                  <div class="span-2" id="coPickupBox" hidden>
+                  <div class="span-2" id="coHomeOffNotice" ${homeEnabled ? 'hidden' : ''}>
+                    <div class="notice notice-amber co-home-off" role="status">${icon('alert-circle', 17)}<span>${escapeHtml(t('checkout.homeDisabled'))}</span></div>
+                  </div>
+                  <div class="span-2" id="coPickupBox" ${homeEnabled ? 'hidden' : ''}>
                     <div class="pickup-box">${icon('map-pin', 18)}<div><strong>${escapeHtml(t('checkout.pickupAddressLabel'))}</strong>${escapeHtml(t('checkout.pickupAddress'))} · ${escapeHtml(t('delivery.pickup.time'))}</div></div>
                   </div>
                   <div id="coHomeFields" style="display:contents">
@@ -1359,14 +1503,17 @@ function readCheckoutDraft() {
     commune: root.querySelector('#coCommune')?.value.trim() || '',
     address: root.querySelector('#coAddress')?.value.trim() || '',
     notes: root.querySelector('#coNotes')?.value.trim() || '',
-    method: root.querySelector('input[name="coMethod"]:checked')?.value || 'home',
+    method: root.querySelector('input[name="coMethod"]:checked')?.value || (isHomeDeliveryEnabled() ? 'home' : 'pickup'),
     payment: root.querySelector('input[name="coPayment"]:checked')?.value || '',
   };
 }
 
 function computeCheckoutTotals(draft) {
   const { lines, count, subtotal } = getCartTotals();
-  const fee = deliveryFeeFor(draft?.method || 'home', draft?.wilaya || '', state.settings);
+  const homeEnabled = isHomeDeliveryEnabled();
+  const rawMethod = draft?.method || (homeEnabled ? 'home' : 'pickup');
+  const method = rawMethod === 'home' && !homeEnabled ? 'pickup' : rawMethod;
+  const fee = deliveryFeeFor(method, draft?.wilaya || '', state.settings);
   return { lines, count, subtotal, fee, total: subtotal + fee };
 }
 
@@ -1376,18 +1523,20 @@ function updateCheckoutUI() {
   const draft = readCheckoutDraft();
   if (!draft) return;
   const lang = getLang();
+  const homeEnabled = isHomeDeliveryEnabled();
   const home = draft.method === 'home';
+  const homeActive = home && homeEnabled;
   const homeFields = el('coHomeFields');
   const pickupBox = el('coPickupBox');
-  if (homeFields) homeFields.hidden = !home;
+  if (homeFields) homeFields.hidden = !homeActive;
   if (pickupBox) pickupBox.hidden = home;
 
   const wilayaHint = el('coWilayaHint');
   if (wilayaHint) {
-    if (home && draft.wilaya === '47') {
+    if (homeActive && draft.wilaya === '47') {
       wilayaHint.hidden = false;
       wilayaHint.textContent = t('checkout.method.homeLocal');
-    } else if (home && draft.wilaya) {
+    } else if (homeActive && draft.wilaya) {
       wilayaHint.hidden = false;
       wilayaHint.textContent = t('checkout.method.homeWilaya');
     } else {
@@ -1418,6 +1567,15 @@ function syncCheckoutWithSettings() {
   if (!form) return;
   const draft = readCheckoutDraft();
   if (!draft) return;
+  const homeEnabled = isHomeDeliveryEnabled();
+  const methodGrid = el('coMethodGrid');
+  if (methodGrid) {
+    methodGrid.classList.toggle('is-single', !homeEnabled);
+    methodGrid.innerHTML = methodOptionsHtml(homeEnabled ? draft.method : 'pickup');
+  }
+  ['coWilaya', 'coCommune', 'coAddress'].forEach(clearCoFieldError);
+  const notice = el('coHomeOffNotice');
+  if (notice) notice.hidden = homeEnabled;
   if (el('coPaymentList')) el('coPaymentList').innerHTML = paymentOptionsHtml(draft.payment);
   updateCheckoutUI();
 }
@@ -1470,6 +1628,10 @@ function validateCheckout(draft) {
   };
   if (!draft.name || draft.name.length < 2) fail('coName', t('checkout.errName'));
   if (!isValidDzPhone(draft.phone)) fail('coPhone', t('checkout.errPhone'));
+  if (draft.method === 'home' && !isHomeDeliveryEnabled()) {
+    showCoError(t('checkout.errHomeDisabled'));
+    return { ok: false, first };
+  }
   if (draft.method === 'home') {
     const wilayaExists = SEED.wilayas.some((w) => String(w.code) === String(draft.wilaya));
     if (!wilayaExists) fail('coWilaya', t('checkout.errWilaya'));
@@ -1558,6 +1720,7 @@ function showCheckoutSuccess(payload, lines) {
 function localizeCheckoutError(error) {
   const code = String(error?.code || '');
   if (!navigator.onLine) return t('checkout.offline');
+  if (code === 'DELIVERY_UNAVAILABLE') return t('checkout.errHomeDisabled');
   if (['INSUFFICIENT_STOCK', 'PRODUCT_UNAVAILABLE', 'INVALID_QTY', 'INVALID_WILAYA', 'PAYMENT_UNAVAILABLE'].includes(code)) {
     return t('checkout.errUnavailable');
   }
@@ -1640,6 +1803,15 @@ async function handleCheckoutSubmit(event) {
           syncCheckoutWithSettings();
         }
         showCoError(code === 'PAYMENT_UNAVAILABLE' ? t('checkout.errPayment') : t('checkout.errUnavailable'));
+      }
+    } else if (code === 'DELIVERY_UNAVAILABLE') {
+      const settings = await backend.getSettings().catch(() => null);
+      state.settings = { ...(settings || state.settings || SEED.settings), delivery_home_enabled: false };
+      writeCache();
+      applySettingsUI();
+      if (currentModal?.type === 'checkout' && el('checkoutForm')) {
+        syncCheckoutWithSettings();
+        showCoError(t('checkout.errHomeDisabled'));
       }
     } else if (currentModal?.type === 'checkout' && el('checkoutForm')) {
       showCoError(localizeCheckoutError(error));
@@ -2105,7 +2277,15 @@ function bindEvents() {
   el('menuClose')?.addEventListener('click', () => closeMenu());
   el('menuLogout')?.addEventListener('click', handleMenuLogout);
   menuDrawer?.addEventListener('click', (event) => {
-    if (event.target.closest('[data-menu-link]')) closeMenu({ restoreFocus: false });
+    const link = event.target.closest('[data-menu-link]');
+    if (!link) return;
+    if (link.dataset.menuCat) {
+      event.preventDefault();
+      closeMenu({ restoreFocus: false });
+      applyCategory(link.dataset.menuCat);
+      return;
+    }
+    closeMenu({ restoreFocus: false });
   });
 
   // Cart drawer
@@ -2284,6 +2464,19 @@ function bindEvents() {
   });
   window.addEventListener('offline', updateOnlineUI);
 
+  // PROMO / Nouveautés deep links (#promo, #nouveautes, #new)
+  window.addEventListener('hashchange', () => {
+    const mode = specialCatFromHash();
+    if (!mode || (state.cat === mode && !state.search)) return;
+    state.cat = mode;
+    state.search = '';
+    if (el('searchInput')) el('searchInput').value = '';
+    if (el('searchClear')) el('searchClear').hidden = true;
+    closeSuggest();
+    renderCatalogUI();
+    scrollToCatalog();
+  });
+
   // Cross-tab cart & account sync
   window.addEventListener('storage', (event) => {
     if (event.key === CART_KEY) {
@@ -2323,6 +2516,8 @@ async function init() {
   updateInquiryRequirements();
   updateInquiryFileUI();
   updateOnlineUI();
+  const initialSpecial = specialCatFromHash();
+  if (initialSpecial) state.cat = initialSpecial;
 
   await initBackend();
   await loadInitialData();

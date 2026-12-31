@@ -37,6 +37,51 @@ function splitNameFile(name = '') {
   return { base: idx > 0 ? clean.slice(0, idx) : clean, ext };
 }
 
+// Home-delivery toggle compatibility ------------------------------------------------
+// The canonical field is `store_settings.delivery_home_enabled` (boolean, default true).
+// Databases created before that column existed keep working through a hidden marker
+// stored at the end of the free-text `on_call_note_fr` column; the marker is stripped
+// from every settings row the app reads, so it is never shown to customers or admins.
+const DELIVERY_MARKER_RE = /\[\[pharm:home_delivery=(on|off)\]\]/g;
+const DELIVERY_MARKER_LINE_RE = /\n?\[\[pharm:home_delivery=(on|off)\]\]/g;
+
+function stripDeliveryMarker(text) {
+  return String(text ?? '').replace(DELIVERY_MARKER_LINE_RE, '');
+}
+
+function readDeliveryMarkerNote(note) {
+  DELIVERY_MARKER_RE.lastIndex = 0;
+  const match = DELIVERY_MARKER_RE.exec(String(note || ''));
+  if (!match) return null;
+  return match[1] !== 'off';
+}
+
+function applyDeliveryMarker(note, enabled) {
+  const clean = stripDeliveryMarker(note);
+  if (enabled) return clean;
+  return `${clean}${clean ? '\n' : ''}[[pharm:home_delivery=off]]`;
+}
+
+function normalizeSettingsRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  const hasColumn = Object.prototype.hasOwnProperty.call(row, 'delivery_home_enabled')
+    && row.delivery_home_enabled !== null && row.delivery_home_enabled !== undefined;
+  const fromMarker = readDeliveryMarkerNote(row.on_call_note_fr);
+  const out = { ...row };
+  out.delivery_home_enabled = hasColumn ? Boolean(row.delivery_home_enabled) : (fromMarker === null ? true : fromMarker);
+  if (typeof out.on_call_note_fr === 'string') out.on_call_note_fr = stripDeliveryMarker(out.on_call_note_fr);
+  if (typeof out.on_call_note_ar === 'string') out.on_call_note_ar = stripDeliveryMarker(out.on_call_note_ar);
+  return out;
+}
+
+function isMissingSettingsColumn(error, column) {
+  if (!error) return false;
+  const msg = String(error.message || '');
+  return error.code === 'PGRST204'
+    || new RegExp(`['"]?${column}['"]?\\s+column`, 'i').test(msg)
+    || new RegExp(`column\\s+[^\\s]*${column}[^\\s]*\\s+does not exist`, 'i').test(msg);
+}
+
 // ---------------------------------------------------------------------------
 // Demo backend (localStorage + BroadcastChannel)
 // ---------------------------------------------------------------------------
@@ -192,6 +237,7 @@ function demoCreateOrder(store, payload) {
   const method = payload.delivery_method;
   const payment = payload.payment_method;
   if (!['pickup', 'home'].includes(method)) throw fail('INVALID_DELIVERY');
+  if (method === 'home' && settings.delivery_home_enabled === false) throw fail('DELIVERY_UNAVAILABLE');
   if (!PAYMENT_METHODS.includes(payment)) throw fail('INVALID_PAYMENT');
   const paymentKey = payment === 'cod' ? 'payment_cod' : `payment_${payment}`;
   if (!settings[paymentKey]) throw fail('PAYMENT_UNAVAILABLE');
@@ -302,7 +348,9 @@ const demoBackend = {
     return deepClone(list.filter((p) => includeInactive || p.is_active).sort((a, b) => (a.sort_order ?? 99) - (b.sort_order ?? 99)));
   },
   async getSettings() {
-    return deepClone(readDemoStore().settings);
+    const settings = deepClone(readDemoStore().settings);
+    settings.delivery_home_enabled = settings.delivery_home_enabled !== false;
+    return settings;
   },
   async createOrder(payload) {
     const store = readDemoStore();
@@ -424,10 +472,14 @@ const demoBackend = {
   },
   async updateSettings(patch) {
     const store = readDemoStore();
-    store.settings = { ...store.settings, ...patch, updated_at: new Date().toISOString() };
+    const nextPatch = { ...patch };
+    if (nextPatch.delivery_home_enabled !== undefined) nextPatch.delivery_home_enabled = Boolean(nextPatch.delivery_home_enabled);
+    store.settings = { ...store.settings, ...nextPatch, updated_at: new Date().toISOString() };
     writeDemoStore(store);
     notifyDemo('settings', 'UPDATE', deepClone(store.settings));
-    return deepClone(store.settings);
+    const saved = deepClone(store.settings);
+    saved.delivery_home_enabled = saved.delivery_home_enabled !== false;
+    return saved;
   },
   async getAttachmentUrl(inquiry) {
     return inquiry?.attachment_data || null;
@@ -518,7 +570,7 @@ const supabaseBackend = {
   async getSettings() {
     const { data, error } = await supabaseClient.from('store_settings').select('*').eq('id', 1).single();
     if (error) throw supaError(error);
-    return data;
+    return normalizeSettingsRow(data);
   },
   async createOrder(payload) {
     const row = {
@@ -812,14 +864,30 @@ const supabaseBackend = {
   async updateSettings(patch) {
     const allowed = [
       'phone', 'whatsapp', 'is_open', 'is_on_call', 'hours_ar', 'hours_fr', 'on_call_note_ar', 'on_call_note_fr',
-      'delivery_fee_pickup', 'delivery_fee_local', 'delivery_fee_wilaya',
+      'delivery_fee_pickup', 'delivery_fee_local', 'delivery_fee_wilaya', 'delivery_home_enabled',
       'payment_cod', 'payment_baridimob', 'payment_cib', 'payment_ccp', 'payment_details_ar', 'payment_details_fr',
     ];
     const update = { updated_at: new Date().toISOString() };
     for (const key of allowed) if (patch[key] !== undefined) update[key] = patch[key];
-    const { data, error } = await supabaseClient.from('store_settings').update(update).eq('id', 1).select('*').single();
+    if (update.delivery_home_enabled !== undefined) update.delivery_home_enabled = Boolean(update.delivery_home_enabled);
+    let { data, error } = await supabaseClient.from('store_settings').update(update).eq('id', 1).select('*').single();
+    if (error && update.delivery_home_enabled !== undefined && isMissingSettingsColumn(error, 'delivery_home_enabled')) {
+      // Older live database without the delivery_home_enabled column: keep the toggle in a
+      // hidden marker inside on_call_note_fr so the setting still persists for all visitors.
+      const legacy = { ...update };
+      delete legacy.delivery_home_enabled;
+      let note = legacy.on_call_note_fr;
+      if (note === undefined) {
+        const current = await supabaseClient.from('store_settings').select('on_call_note_fr').eq('id', 1).single();
+        note = current.error ? '' : (current.data?.on_call_note_fr || '');
+      }
+      legacy.on_call_note_fr = applyDeliveryMarker(note, update.delivery_home_enabled);
+      const retry = await supabaseClient.from('store_settings').update(legacy).eq('id', 1).select('*').single();
+      data = retry.data;
+      error = retry.error;
+    }
     if (error) throw supaError(error);
-    return data;
+    return normalizeSettingsRow(data);
   },
   async getAttachmentUrl(inquiry) {
     if (!inquiry?.attachment_path) return null;

@@ -1847,6 +1847,30 @@ const AI_SYSTEM_PROMPT = [
   'لا تذكر السعر ولا الخصم ولا اسم المتجر.',
 ].join(' ');
 const DISCOUNT_MAX = 95;
+// Reserved product tag that flags a product as "Nouveauté" (new) in the storefront.
+const NEW_PRODUCT_TAG = 'new';
+const NEW_PRODUCT_TOKENS = ['new', 'nouveau', 'nouveaute', 'nouveautes', 'جديد'];
+
+function foldProductWord(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+}
+
+function isNewBadgeWord(value) {
+  const word = foldProductWord(value);
+  return NEW_PRODUCT_TOKENS.includes(word) || word.includes('nouveaut');
+}
+
+function isReservedNewTag(tag) {
+  const word = foldProductWord(tag);
+  return NEW_PRODUCT_TOKENS.includes(word) || word.includes('nouveaut');
+}
+
+function productIsNew(product) {
+  if (!product) return false;
+  const tags = Array.isArray(product.tags) ? product.tags : [];
+  if (tags.some(isReservedNewTag)) return true;
+  return isNewBadgeWord(product.badge_ar) || isNewBadgeWord(product.badge_fr);
+}
 
 function formatInputNumber(value, digits = 2) {
   if (!Number.isFinite(value)) return '';
@@ -2388,7 +2412,8 @@ async function handleAiGenerate() {
 
 function productModalHtml(product) {
   const isEdit = Boolean(product);
-  const tags = Array.isArray(product?.tags) ? product.tags.join('، ') : '';
+  const tags = Array.isArray(product?.tags) ? product.tags.filter((tag) => !isReservedNewTag(tag)).join('، ') : '';
+  const initIsNew = productIsNew(product);
   const catId = product?.category_id && categoryOf(product.category_id) ? product.category_id : (state.categories[0]?.id || '');
   const defaultImgNote = isDemo && isEdit && String(product.image_url || '').startsWith('data:')
     ? 'الصورة الحالية مرفوعة محليًا (وضع تجريبي).'
@@ -2572,7 +2597,13 @@ function productModalHtml(product) {
               <span class="toggle-track" aria-hidden="true"></span>
               <span class="check-copy"><strong>منتج مميز</strong><small>يظهر ضمن المنتجات المميزة في الصفحة الرئيسية.</small></span>
             </label>
+            <label class="check-card">
+              <input type="checkbox" id="pfNew" name="pfNew" ${initIsNew ? 'checked' : ''}>
+              <span class="toggle-track" aria-hidden="true"></span>
+              <span class="check-copy"><strong>منتج جديد (Nouveauté)</strong><small>يظهر في صفحة «جديد Nouveautés» بالمتجر.</small></span>
+            </label>
           </div>
+          <p class="field-hint span-2" id="pfCollectionsHint">${icon('tag', 14)}<span>صفحة «عروض PROMO» تعرض تلقائيًا كل منتج له سعر قبل التخفيض أكبر من سعره الحالي (يُضبط من حقل الخصم).</span></p>
         </div>
       </div>
 
@@ -2722,6 +2753,16 @@ function readProductForm() {
     return text === '' ? NaN : Number(text);
   };
   const oldRaw = val('pfOldPrice');
+  const wantNew = Boolean(el('pfNew')?.checked);
+  const baseTags = val('pfTags').split(/[,،\n]+/).map((t) => t.trim()).filter(Boolean).filter((t) => !isReservedNewTag(t));
+  const tags = baseTags.slice(0, wantNew ? 11 : 12);
+  if (wantNew) tags.push(NEW_PRODUCT_TAG);
+  let badgeAr = val('pfBadgeAr') || null;
+  let badgeFr = val('pfBadgeFr') || null;
+  if (!wantNew) {
+    if (isNewBadgeWord(badgeAr)) badgeAr = null;
+    if (isNewBadgeWord(badgeFr)) badgeFr = null;
+  }
   return {
     id: productDraft?.id || undefined,
     name_ar: val('pfNameAr'),
@@ -2729,12 +2770,12 @@ function readProductForm() {
     category_id: val('pfCategory'),
     brand: val('pfBrand'),
     size: val('pfSize'),
-    tags: val('pfTags').split(/[,،\n]+/).map((t) => t.trim()).filter(Boolean).slice(0, 12),
+    tags,
     price: toNumber(val('pfPrice')),
     old_price: oldRaw === '' ? null : toNumber(oldRaw),
     stock: toNumber(val('pfStock')),
-    badge_ar: val('pfBadgeAr') || null,
-    badge_fr: val('pfBadgeFr') || null,
+    badge_ar: badgeAr,
+    badge_fr: badgeFr,
     short_desc_ar: val('pfShortAr'),
     short_desc_fr: val('pfShortFr'),
     description_ar: val('pfDescAr'),
@@ -3254,6 +3295,7 @@ function renderSettings() {
   settingsRenderedJSON = JSON.stringify(state.settings || null);
   const s = state.settings || {};
   const stateKey = s.is_open ? 'open' : s.is_on_call ? 'on_call' : 'closed';
+  const homeDeliveryEnabled = s.delivery_home_enabled !== false;
 
   const stateOption = (key, ic, title, desc) => `<label class="state-option">
       <input type="radio" name="store_state" value="${key}"${stateKey === key ? ' checked' : ''}>
@@ -3316,7 +3358,7 @@ function renderSettings() {
     <div class="view-head">
       <div>
         <h2>إعدادات المتجر</h2>
-        <p>تحكّموا في حالة الصيدلية، أوقات العمل، أرقام التواصل، رسوم التوصيل وطرق الدفع. تنعكس التغييرات فور حفظها على واجهة المتجر.</p>
+        <p>تحكّموا في حالة الصيدلية، أوقات العمل، أرقام التواصل، تفعيل التوصيل إلى المنزل، رسوم التوصيل وطرق الدفع. تنعكس التغييرات فور حفظها على واجهة المتجر.</p>
       </div>
     </div>
 
@@ -3385,12 +3427,15 @@ function renderSettings() {
               <span class="settings-updated">${icon('map-pin', 14)} ولاية غرداية رمز 47</span>
             </div>
             <div class="panel-body">
+              <div class="pay-list home-toggle-list">
+                ${payToggle('stHomeDelivery', 'delivery_home_enabled', homeDeliveryEnabled, 'خدمة التوصيل إلى المنزل', 'عند التعطيل يبقى الاستلام المجاني من الصيدلية متاحًا، وتُخفى خيارات التوصيل والعناوين من المتجر ونموذج الطلب.', `<span class="pay-primary-tag${homeDeliveryEnabled ? '' : ' is-off'}" id="stHomeDeliveryTag">${homeDeliveryEnabled ? 'مفعّلة' : 'معطّلة'}</span>`)}
+              </div>
               <div class="fee-grid">
                 ${feeField('stFeePickup', 'الاستلام من الصيدلية', s.delivery_fee_pickup, 'غالبًا 0 د.ج (مجاني).')}
                 ${feeField('stFeeLocal', 'التوصيل المحلي – غرداية', s.delivery_fee_local, 'لطلبات ولاية غرداية.')}
                 ${feeField('stFeeWilaya', 'التوصيل لباقي الولايات', s.delivery_fee_wilaya, 'لباقي الولايات الـ 57.')}
               </div>
-              <p class="fee-note">${icon('info', 15)}<span>تُطبَّق رسوم التوصيل المحلي على طلبات ولاية غرداية (رمز 47)، ورسوم باقي الولايات على الولايات الأخرى. الاستلام من الصيدلية مجاني دائمًا. لا تُفرض أي رسوم على الأدوية الموصوفة لأنها لا تُباع عبر الموقع.</span></p>
+              <p class="fee-note">${icon('info', 15)}<span>تُطبَّق رسوم التوصيل المحلي على طلبات ولاية غرداية (رمز 47)، ورسوم باقي الولايات على الولايات الأخرى. الاستلام من الصيدلية مجاني دائمًا. عند تعطيل خدمة التوصيل إلى المنزل تبقى الرسوم محفوظة لاستعادتها عند إعادة التفعيل. لا تُفرض أي رسوم على الأدوية الموصوفة لأنها لا تُباع عبر الموقع.</span></p>
             </div>
           </section>
 
@@ -3469,6 +3514,7 @@ function collectSettingsForm() {
     feePickup: num('stFeePickup'),
     feeLocal: num('stFeeLocal'),
     feeWilaya: num('stFeeWilaya'),
+    delivery_home_enabled: Boolean(el('stHomeDelivery')?.checked),
     payment_cod: Boolean(el('payCod')?.checked),
     payment_baridimob: Boolean(el('payBaridimob')?.checked),
     payment_cib: Boolean(el('payCib')?.checked),
@@ -3514,6 +3560,7 @@ function validateSettingsForm() {
       delivery_fee_pickup: v.feePickup,
       delivery_fee_local: v.feeLocal,
       delivery_fee_wilaya: v.feeWilaya,
+      delivery_home_enabled: v.delivery_home_enabled,
       payment_cod: v.payment_cod,
       payment_baridimob: v.payment_baridimob,
       payment_cib: v.payment_cib,
@@ -3837,6 +3884,24 @@ function handleDocumentChange(event) {
   if (target.id === 'productCatFilter') {
     ui.products.category = target.value || 'all';
     if (state.authorized) renderProducts();
+    return;
+  }
+  if (target.id === 'pfNew') {
+    if (!target.checked) {
+      ['pfBadgeAr', 'pfBadgeFr'].forEach((id) => {
+        const input = el(id);
+        if (input && isNewBadgeWord(input.value)) input.value = '';
+      });
+    }
+    return;
+  }
+  if (target.id === 'stHomeDelivery') {
+    const tag = el('stHomeDeliveryTag');
+    if (tag) {
+      tag.textContent = target.checked ? 'مفعّلة' : 'معطّلة';
+      tag.classList.toggle('is-off', !target.checked);
+    }
+    markSettingsDirty(target);
     return;
   }
   if (target.closest('#settingsForm')) {

@@ -681,6 +681,10 @@ button.kpi-card { font: inherit; text-align: start; cursor: pointer; width: 100%
 .check-card input:checked ~ .toggle-track::after { inset-inline-start: calc(100% - 20px); }
 .check-copy strong { display: block; font-size: 12.4px; font-weight: 600; color: var(--ink); line-height: 1.5; }
 .check-copy small { display: block; font-size: 11px; color: var(--muted); line-height: 1.55; margin-top: 1px; }
+.check-cards > .check-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+#pfCollectionsHint { display: flex; align-items: flex-start; gap: 7px; margin: -2px 0 0; line-height: 1.65; }
+#pfCollectionsHint .icon { flex: none; margin-top: 2px; color: var(--teal-600); }
+#pfCollectionsHint span { flex: 1; min-width: 0; }
 
 /* Inquiry modal */
 .inq-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
@@ -795,6 +799,8 @@ button.kpi-card { font: inherit; text-align: start; cursor: pointer; width: 100%
 .pay-copy strong { display: flex; align-items: center; gap: 6px; font-size: 12.8px; font-weight: 600; color: var(--ink); line-height: 1.5; }
 .pay-copy small { display: block; font-size: 11.2px; color: var(--muted); line-height: 1.6; margin-top: 1px; }
 .pay-primary-tag { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; background: var(--teal-700); color: #fff; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.pay-primary-tag.is-off { background: #94A3B8; }
+.home-toggle-list { margin-bottom: 14px; }
 .pay-details { margin-top: 14px; display: grid; gap: 12px; }
 
 .settings-error {
