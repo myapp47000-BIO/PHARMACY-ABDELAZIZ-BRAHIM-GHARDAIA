@@ -3479,17 +3479,14 @@ function renderSettings() {
       </div>
     </form>
 
+    ${isDemo ? `
     <section class="panel danger-panel">
       <div>
-        <h3>${isDemo ? 'إعادة تعيين البيانات التجريبية' : 'الوضع المباشر مع Supabase'}</h3>
-        <p>${isDemo
-          ? 'يحذف كل التغييرات المحلية في هذا المتصفح (الطلبات، الاستفسارات، المنتجات، الإعدادات) ويعيد بيانات العرض الأصلية. لا يمكن التراجع عن هذا الإجراء.'
-          : 'البيانات محفوظة في مشروع Supabase الخاص بكم ومحمية بسياسات RLS؛ لا يمكن إعادة تعيينها من هذه الواجهة. لإعادة التهيئة نفّذوا supabase/seed.sql في محرر SQL.'}</p>
+        <h3>إعادة تعيين البيانات التجريبية</h3>
+        <p>يحذف كل التغييرات المحلية في هذا المتصفح (الطلبات، الاستفسارات، المنتجات، الإعدادات) ويعيد بيانات العرض الأصلية. لا يمكن التراجع عن هذا الإجراء.</p>
       </div>
-      ${isDemo
-        ? `<button type="button" class="btn btn-danger" data-action="reset-demo">${icon('refresh', 16)}<span>إعادة تعيين البيانات</span></button>`
-        : '<span class="chip chip-teal">محمي بسياسات RLS</span>'}
-    </section>`;
+      <button type="button" class="btn btn-danger" data-action="reset-demo">${icon('refresh', 16)}<span>إعادة تعيين البيانات</span></button>
+    </section>` : ''}`;
 
   root.innerHTML = html;
   updateSavebar();
