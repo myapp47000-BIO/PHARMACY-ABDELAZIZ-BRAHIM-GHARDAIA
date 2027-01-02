@@ -17,6 +17,10 @@ import {
 
 const CART_KEY = 'pharm_abdelaziz_cart_v1';
 const CACHE_KEY = 'pharm_abdelaziz_catalog_cache_v1';
+// Same-browser instant sync with the admin dashboard (posted right after a successful settings save).
+const SETTINGS_SYNC_CHANNEL = 'pharm_abdelaziz_settings_sync_v1';
+// Low-frequency fallback poll so a missed Realtime event still reaches the open storefront.
+const SETTINGS_POLL_MS = 30000;
 const MAX_QTY = 20;
 const ALLOWED_ATTACHMENT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
@@ -67,6 +71,9 @@ let modalReturnFocus = null;
 let cartReturnFocus = null;
 let menuReturnFocus = null;
 let accountAdminVerified = false;
+let settingsSyncChannel = null;
+let settingsPollTimer = null;
+let settingsRefreshSeq = 0;
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -231,9 +238,10 @@ async function refreshCatalog() {
 }
 
 async function refreshSettings() {
+  const seq = ++settingsRefreshSeq;
   try {
     const settings = await backend.getSettings();
-    if (!settings) return;
+    if (!settings || seq !== settingsRefreshSeq) return;
     state.settings = settings;
     writeCache();
     applySettingsUI();
@@ -2507,6 +2515,43 @@ function startRealtime() {
   }
 }
 
+// Refresh settings only when the page can actually be seen and the network is up.
+function refreshSettingsIfVisible() {
+  if (document.visibilityState && document.visibilityState !== 'visible') return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  debouncedSettingsRefresh();
+}
+
+// Extra guarantees on top of Supabase Realtime (store_settings) and the demo BroadcastChannel:
+// 1) same-browser tabs sync instantly when the admin dashboard saves settings,
+// 2) returning to the tab / regaining network catches up immediately,
+// 3) a visible-tab poll every 30 s recovers from any missed Realtime event.
+function startSettingsAutoSync() {
+  if (!settingsSyncChannel && typeof BroadcastChannel !== 'undefined') {
+    try {
+      settingsSyncChannel = new BroadcastChannel(SETTINGS_SYNC_CHANNEL);
+      settingsSyncChannel.onmessage = (event) => {
+        const msg = event.data;
+        if (!msg || msg.type !== 'settings-updated') return;
+        debouncedSettingsRefresh();
+      };
+    } catch {
+      settingsSyncChannel = null;
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshSettingsIfVisible();
+  });
+  window.addEventListener('focus', refreshSettingsIfVisible);
+  window.addEventListener('online', refreshSettingsIfVisible);
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) refreshSettingsIfVisible();
+  });
+  if (!settingsPollTimer) {
+    settingsPollTimer = window.setInterval(refreshSettingsIfVisible, SETTINGS_POLL_MS);
+  }
+}
+
 async function init() {
   initI18n();
   bindEvents();
@@ -2523,6 +2568,7 @@ async function init() {
   await loadInitialData();
   await refreshAccountUI();
   startRealtime();
+  startSettingsAutoSync();
   initHeaderOffset('.site-header');
   document.documentElement.dataset.storeReady = '1';
 }

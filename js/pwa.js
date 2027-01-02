@@ -111,7 +111,7 @@ export function initPWA({ notify, install = false } = {}) {
         .then((reg) => {
           // Check for updates when the tab regains focus (throttled by the browser).
           document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible') reg.update().catch(() => {});
+            if (document.visibilityState === 'visible' && reg?.update) reg.update().catch(() => {});
           });
         })
         .catch((err) => console.warn('[pwa] service worker registration failed', err));

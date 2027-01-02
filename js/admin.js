@@ -68,6 +68,18 @@ const PRODUCT_FILTERS = [
 const PLACEHOLDER_IMAGE = 'assets/products/placeholder.svg';
 const isDemo = Boolean(backend.isDemo);
 
+// Instantly tell same-browser storefront tabs that settings changed (Realtime covers other devices).
+const SETTINGS_SYNC_CHANNEL = 'pharm_abdelaziz_settings_sync_v1';
+
+function notifyStorefrontSettingsUpdated() {
+  try {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel(SETTINGS_SYNC_CHANNEL);
+    channel.postMessage({ type: 'settings-updated', at: Date.now() });
+    channel.close();
+  } catch { /* ignore */ }
+}
+
 // ---------------------------------------------------------------------------
 // State
 // ---------------------------------------------------------------------------
@@ -3587,6 +3599,7 @@ async function handleSettingsSubmit(event) {
     const saved = await backend.updateSettings(patch);
     settingsEpoch += 1;
     state.settings = { ...(state.settings || {}), ...(saved || patch) };
+    notifyStorefrontSettingsUpdated();
     showToast('تم حفظ إعدادات المتجر بنجاح', 'success', 'check-circle');
     renderSettings();
     renderChrome();
@@ -3619,6 +3632,7 @@ function askResetDemo() {
     iconName: 'refresh',
     onConfirm: async () => {
       await backend.resetDemoData();
+      notifyStorefrontSettingsUpdated();
       settingsDirty = false;
       settingsSaving = false;
       state.loaded = false;
